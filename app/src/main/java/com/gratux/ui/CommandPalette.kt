@@ -12,11 +12,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 
 @Composable
 fun CommandPalette(
@@ -24,21 +27,26 @@ fun CommandPalette(
     onDismiss: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
     val filtered = remember(query, commands) {
         if (query.isBlank()) commands else commands.filter { it.first.contains(query, ignoreCase = true) }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         Surface(
             color = Color(0xFF252526),
             shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+            modifier = Modifier.fillMaxWidth(0.94f).heightIn(min = 180.dp, max = 420.dp),
         ) {
             Column(Modifier.padding(8.dp)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                     singleLine = true,
                     placeholder = { Text("Type a command...") },
                     textStyle = TextStyle(color = Color(0xFFD4D4D4), fontSize = 14.sp),
@@ -46,7 +54,7 @@ fun CommandPalette(
                     keyboardActions = KeyboardActions(onDone = { onDismiss() }),
                 )
                 Spacer(Modifier.height(6.dp))
-                LazyColumn(Modifier.weight(1f, fill = false)) {
+                LazyColumn(Modifier.weight(1f)) {
                     items(filtered) { (title, action) ->
                         Row(
                             Modifier

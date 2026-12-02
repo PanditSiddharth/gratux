@@ -51,8 +51,8 @@ android {
         // Intentionally 28 (same approach as Termux): on targetSdk >= 29 Android blocks
         // exec() of files in the app data dir (W^X), which the bundled Linux userland needs.
         targetSdk = 28
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 6
+        versionName = "0.1.5"
     }
 
     lint {

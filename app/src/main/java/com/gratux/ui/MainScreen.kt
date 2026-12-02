@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -43,10 +44,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.gratux.ai.AiChatState
 import com.gratux.ai.AiCompletion
 import com.gratux.ai.AiPrompts
 import com.gratux.ai.AiSettings
+import com.gratux.editor.BinaryFiles
 import com.gratux.editor.EditorState
 import com.gratux.editor.LanguageExtensions
 import com.gratux.editor.LspManager
@@ -57,10 +61,12 @@ import com.gratux.extensions.ExtensionRuntime
 import com.gratux.extensions.ExtensionStorage
 import com.gratux.extensions.ExtensionStore
 import com.gratux.extensions.ExtensionUiState
+import com.gratux.extensions.FileOpeners
 import com.gratux.extensions.IdeCallbacks
 import com.gratux.extensions.LocalAssetRegistryProvider
 import com.gratux.extensions.PickedDocumentInfo
 import com.gratux.extensions.RemoteRegistryProvider
+import com.gratux.extensions.WorkspaceFileServer
 import com.gratux.linux.BootstrapInstaller
 import com.gratux.linux.ExtensionManager
 import com.gratux.linux.RunConfig
@@ -78,6 +84,9 @@ import org.json.JSONObject
 
 private const val MIN_EXPLORER_DP = 120f
 private const val DEFAULT_EXPLORER_DP = 240f
+
+/** Documents longer than this are not mirrored into the extension host (it would stall the UI). */
+private const val MAX_EXTENSION_DOC_CHARS = 2_000_000
 
 @Composable
 fun MainScreen(initialUri: Uri?) {
@@ -182,6 +191,8 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
     // Restore the previous session (folder, open file, panels, terminal height) so that a
     // killed process comes back exactly where the user left off instead of a blank editor.
     // A file handed over by an Intent wins over the remembered one.
+    // (EditorState refuses binary and oversized files, so a remembered video or archive
+    // can no longer freeze the app on every start.)
     LaunchedEffect(Unit) {
         uiPrefs.getString("root_path", null)?.let { path ->
             val dir = java.io.File(path)
@@ -370,6 +381,10 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
         )
     }
     val extensionUi = remember { ExtensionUiState() }
+    // `contributes.fileOpeners`: which extension opens which file type when it is tapped in the
+    // explorer, and the streaming routes for large workspace and picked files.
+    val fileOpeners = remember { FileOpeners(extensionPaths, extensionStore) }
+    val workspaceFiles = remember { WorkspaceFileServer(workspace, extensionStore, context.contentResolver) }
 
     val documentPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments(),
@@ -388,7 +403,9 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                                     val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                                     if (nameIndex >= 0) name = cursor.getString(nameIndex) ?: name
                                     val sizeIndex = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
-                                    if (sizeIndex >= 0) size = cursor.getLong(sizeIndex)
+                                    if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
+                                        size = cursor.getLong(sizeIndex).coerceAtLeast(0L)
+                                    }
                                 }
                             }
                             PickedDocumentInfo(
@@ -511,10 +528,40 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
         }
     }
 
+    /** Loads a file into the text editor, without the extension file-opener dispatch. */
+    fun openInEditor(file: java.io.File) {
+        editor.open(file)
+        editor.message?.let {
+            message = it
+            editor.clearMessage()
+        }
+    }
+
+    /**
+     * Opens a file the user tapped. A file opener only replaces the text editor for files the
+     * editor cannot show anyway (video, PDF, ...). Text files such as HTML keep opening in the
+     * editor on tap; their preview is available from the long-press menu and the command palette.
+     */
+    fun openFile(file: java.io.File) {
+        val opener = if (file.isFile && BinaryFiles.isKnownBinary(file)) fileOpeners.find(file) else null
+        if (opener != null) {
+            extensionRuntime.runCommand(opener.command, file.absolutePath)
+            return
+        }
+        openInEditor(file)
+    }
+
+    /** Explicit preview action from the explorer menu; ignores whether the file is text. */
+    fun previewWithOpener(file: java.io.File) {
+        val opener = if (file.isFile) fileOpeners.find(file) else null
+        if (opener != null) extensionRuntime.runCommand(opener.command, file.absolutePath)
+        else openInEditor(file)
+    }
+
     // Push editor state and selections into the extension host.
     LaunchedEffect(extensionRuntime, editor.text, editor.dirty, editor.file?.absolutePath) {
         extensionRuntime.onDocumentChanged(
-            editor.text,
+            if (editor.text.length > MAX_EXTENSION_DOC_CHARS) "" else editor.text,
             editor.file?.absolutePath ?: "",
             editorLanguage(editor.file),
             editor.dirty,
@@ -562,6 +609,12 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
     LaunchedEffect(initialUri) {
         initialUri?.let { editor.openUri(it) }
     }
+    // A preview/player is a full-window surface; leave no soft keyboard on top of it when
+    // it is opened straight from the explorer search field.
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(extensionUi.activeViewId) {
+        if (extensionUi.activeViewId != null) keyboardController?.hide()
+    }
     LaunchedEffect(Unit) {
         while (isActive) {
             val req = java.io.File(context.filesDir, ".open_request")
@@ -574,7 +627,7 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                         workspace.setRoot(target)
                         root = target
                     } else if (target.isFile) {
-                        editor.open(target)
+                        openFile(target)
                     }
                 }
             }
@@ -668,7 +721,10 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                         root = root,
                         onNavigateUp = { root.parentFile?.let { setRoot(it) } },
                         selected = editor.file,
-                        onOpen = { file -> editor.open(file) },
+                        onOpen = { file -> openFile(file) },
+                        onOpenInEditor = { file -> openInEditor(file) },
+                        onPreview = { file -> previewWithOpener(file) },
+                        openerTitle = { file -> fileOpeners.find(file)?.title },
                         onChanged = {},
                         onChangeRoot = { showRootPicker = true },
                         onSetRoot = { setRoot(it) },
@@ -743,9 +799,18 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                     onNavigateUp = { root.parentFile?.let { setRoot(it) } },
                     selected = editor.file,
                     onOpen = { file ->
-                        editor.open(file)
+                        openFile(file)
                         showExplorer = false
                     },
+                    onOpenInEditor = { file ->
+                        openInEditor(file)
+                        showExplorer = false
+                    },
+                    onPreview = { file ->
+                        previewWithOpener(file)
+                        showExplorer = false
+                    },
+                    openerTitle = { file -> fileOpeners.find(file)?.title },
                     onChanged = {},
                     onChangeRoot = { showRootPicker = true },
                     onSetRoot = { setRoot(it); showExplorer = false },
@@ -817,20 +882,30 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
         }
         if (showCommandPalette) {
             @Suppress("UNUSED_VARIABLE") val platformRevision = extensionUi.extensionsRevision
-            val platformCommands = extensionRuntime.paletteCommands().map { cmd ->
-                (cmd.category.takeIf { it.isNotBlank() }?.let { "$it: " } ?: "") + cmd.title to {
-                    extensionRuntime.runCommand(cmd.id)
+            // Extension commands are collected defensively: a broken extension or manifest must
+            // never stop the palette itself from opening.
+            val platformCommands: List<Pair<String, () -> Unit>> = runCatching {
+                extensionRuntime.paletteCommands().map { cmd ->
+                    val label = (cmd.category.takeIf { it.isNotBlank() }?.let { "$it: " } ?: "") + cmd.title
+                    val action: () -> Unit = { extensionRuntime.runCommand(cmd.id) }
+                    label to action
                 }
-            }
-            val platformViews = extensionUi.views.map { view ->
-                "View: ${view.title}" to { extensionRuntime.openView(view.viewId) }
-            }
-            val extCommands = extensions.enabledCommands().map { (cmd, _) ->
-                cmd.title to { runExtensionAction(cmd.action) }
-            }
+            }.getOrDefault(emptyList())
+            val platformViews: List<Pair<String, () -> Unit>> = runCatching {
+                extensionUi.views.toList().map { view ->
+                    val action: () -> Unit = { extensionRuntime.openView(view.viewId) }
+                    "View: ${view.title}" to action
+                }
+            }.getOrDefault(emptyList())
+            val extCommands: List<Pair<String, () -> Unit>> = runCatching {
+                extensions.enabledCommands().map { (cmd, _) ->
+                    val action: () -> Unit = { runExtensionAction(cmd.action) }
+                    cmd.title to action
+                }
+            }.getOrDefault(emptyList())
             CommandPalette(
                 onDismiss = { showCommandPalette = false },
-                commands = listOf(
+                commands = listOf<Pair<String, () -> Unit>>(
                     "Save file" to { saveFile() },
                     "Undo" to { EditorBridge.undo() },
                     "Redo" to { EditorBridge.redo() },
@@ -847,7 +922,6 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                     "Open extensions" to { showExtensions = true },
                     "Legacy manifest extensions" to { showLegacyExtensions = true },
                     "Language servers (LSP)" to { showLanguageServers = true },
-                    "Open command palette" to { },
                 ) + extCommands + platformCommands + platformViews,
             )
         }
@@ -961,21 +1035,36 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
             )
         }
 
-        if (extensionUi.activeViewId != null) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color(0x99000000))
-                    .clickable { extensionUi.activeViewId?.let { extensionRuntime.closeView(it) } },
-            )
-            ExtensionViewPanel(
-                extensionUi,
-                extensionRuntime,
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.6f),
-            )
+        val activeViewId = extensionUi.activeViewId
+        if (activeViewId != null) {
+            // Extension views (HTML/PDF/video) are full-window and live in their own
+            // Dialog window. An inline Compose overlay shared the window with the editor,
+            // the soft keyboard and the 1x1 extension-host WebView; on Android the
+            // WebView's video surface and touch input could end up behind those layers.
+            // A dedicated window gives the embedded Chromium view a real size and a
+            // single close/back path, so previews and native video controls behave like
+            // a normal embedded browser.
+            Dialog(
+                onDismissRequest = { extensionRuntime.closeView(activeViewId) },
+                properties = DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    dismissOnClickOutside = false,
+                    dismissOnBackPress = true,
+                    decorFitsSystemWindows = true,
+                ),
+            ) {
+                // A different view id must get a fresh WebView: keying the panel makes
+                // Compose dispose the old AndroidView (onRelease -> destroy) instead of
+                // reusing it. Dialog content is already laid out in its own window.
+                key(activeViewId) {
+                    ExtensionViewPanel(
+                        extensionUi,
+                        extensionRuntime,
+                        modifier = Modifier.fillMaxSize(),
+                        fileServer = workspaceFiles,
+                    )
+                }
+            }
         }
 
         message?.let {
@@ -1159,6 +1248,9 @@ private fun StatusBar(editor: EditorState, arch: String, terminalVisible: Boolea
             Text(arch, color = Color.White, style = statusTextStyle)
             Spacer(Modifier.width(8.dp))
             Text(if (terminalVisible) "TERM" else "IDE", color = Color.White, style = statusTextStyle)
+            Spacer(Modifier.width(8.dp))
+            // Visible so a bug report can state the exact build without hunting through Settings.
+            Text("v${com.gratux.BuildConfig.VERSION_NAME}", color = Color.White, style = statusTextStyle)
         }
     }
 }

@@ -45,6 +45,12 @@ fun FileExplorerPanel(
     onChangeRoot: () -> Unit = {},
     onSetRoot: (File) -> Unit = {},
     onOpenInTerminal: (File) -> Unit = {},
+    /** Opens the file as text even when an extension claims its type for a preview. */
+    onOpenInEditor: (File) -> Unit = onOpen,
+    /** Runs the extension preview that claims the file, even if the file is text. */
+    onPreview: (File) -> Unit = onOpen,
+    /** Title of the extension preview an opener would use, or null when none claims the file. */
+    openerTitle: (File) -> String? = { null },
 ) {
     var expanded by remember { mutableStateOf(setOf(root.absolutePath)) }
     var refresh by remember { mutableStateOf(0) }
@@ -227,9 +233,16 @@ fun FileExplorerPanel(
                                 },
                             )
                         } else {
+                            val previewTitle = openerTitle(row.file)
+                            if (previewTitle != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Open with $previewTitle") },
+                                    onClick = { onPreview(row.file); menuFor = null },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Open in editor") },
-                                onClick = { onOpen(row.file); menuFor = null },
+                                onClick = { onOpenInEditor(row.file); menuFor = null },
                             )
                         }
                         DropdownMenuItem(

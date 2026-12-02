@@ -53,6 +53,13 @@ data class ViewContribution(
     val icon: String = "",
 )
 
+data class FileOpenerContribution(
+    val title: String,
+    val extensions: Set<String>,
+    val command: String,
+    val priority: Int = 0,
+)
+
 data class LanguageContribution(
     val id: String,
     val extensions: List<String>,
@@ -81,6 +88,7 @@ data class ExtensionContributions(
     val keybindings: List<KeybindingContribution> = emptyList(),
     val menus: List<MenuContribution> = emptyList(),
     val views: List<ViewContribution> = emptyList(),
+    val fileOpeners: List<FileOpenerContribution> = emptyList(),
     val languages: List<LanguageContribution> = emptyList(),
     val languageServers: List<LanguageServerContribution> = emptyList(),
     val configuration: List<ConfigurationProperty> = emptyList(),
@@ -365,6 +373,44 @@ object ManifestParser {
             }
         }
 
+        val fileOpeners = mutableListOf<FileOpenerContribution>()
+        obj.optJSONArray("fileOpeners")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val opener = arr.optJSONObject(i) ?: continue
+                val command = opener.optString("command", "").trim()
+                if (command.isBlank()) {
+                    errors += "contributes.fileOpeners[$i].command is required"
+                    continue
+                }
+                if (commands.none { it.id == command }) {
+                    errors += "contributes.fileOpeners[$i] references undeclared command '$command'"
+                    continue
+                }
+                val extensions = linkedSetOf<String>()
+                opener.optJSONArray("extensions")?.let { ext ->
+                    for (j in 0 until ext.length()) {
+                        val value = ext.optString(j).trim().removePrefix(".").lowercase()
+                        if (value.isBlank()) continue
+                        if (!value.matches(Regex("^[a-z0-9]+$"))) {
+                            errors += "contributes.fileOpeners[$i].extensions[$j] is invalid"
+                        } else {
+                            extensions += value
+                        }
+                    }
+                }
+                if (extensions.isEmpty()) {
+                    errors += "contributes.fileOpeners[$i].extensions must contain a file extension"
+                    continue
+                }
+                fileOpeners += FileOpenerContribution(
+                    title = opener.optString("title", command).trim().ifBlank { command },
+                    extensions = extensions,
+                    command = command,
+                    priority = opener.optInt("priority", 0),
+                )
+            }
+        }
+
         val languages = mutableListOf<LanguageContribution>()
         obj.optJSONArray("languages")?.let { arr ->
             for (i in 0 until arr.length()) {
@@ -468,6 +514,7 @@ object ManifestParser {
             keybindings = keybindings,
             menus = menus,
             views = views,
+            fileOpeners = fileOpeners,
             languages = languages,
             languageServers = languageServers,
             configuration = configuration,

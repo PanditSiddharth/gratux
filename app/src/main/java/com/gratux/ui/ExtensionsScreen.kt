@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -90,6 +91,7 @@ fun ExtensionsScreen(
     var category by remember { mutableStateOf<String?>(null) }
     var catalogue by remember { mutableStateOf<List<RegistryExtension>?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    var refreshing by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf(0f) }
@@ -105,11 +107,18 @@ fun ExtensionsScreen(
         runtime.ui.extensionsRevision++
     }
 
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        val result = runCatching { withContext(Dispatchers.IO) { registry.list() } }
-        result.onSuccess { catalogue = it }
-            .onFailure { loadError = "Could not read the registry: ${it.message}" }
+    fun refreshCatalogue() {
+        scope.launch {
+            refreshing = true
+            loadError = null
+            val result = runCatching { withContext(Dispatchers.IO) { registry.list() } }
+            result.onSuccess { catalogue = it }
+                .onFailure { loadError = "Could not read the registry: ${it.message}" }
+            refreshing = false
+        }
     }
+
+    androidx.compose.runtime.LaunchedEffect(registry) { refreshCatalogue() }
 
     val categories = remember(catalogue) {
         catalogue?.flatMap { it.categories }?.distinct()?.sorted() ?: emptyList()
@@ -117,7 +126,7 @@ fun ExtensionsScreen(
     val filtered = remember(catalogue, query, category) {
         catalogue.orEmpty().filter { entry ->
             (category == null || category in entry.categories) &&
-                (query.isBlank() || listOf(entry.name, entry.id, entry.description, entry.publisher)
+            (query.isBlank() || (listOf(entry.name, entry.id, entry.description, entry.publisher) + entry.categories)
                     .any { it.contains(query, ignoreCase = true) })
         }
     }
@@ -134,10 +143,17 @@ fun ExtensionsScreen(
                 Text("Extensions", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "${installed.count { it.enabled }} enabled · ${installed.size} installed",
+                    "${catalogue?.size ?: "…"} listed · ${installed.size} installed",
                     color = Color(0xFFBBBBBB),
                     fontSize = 11.sp,
                 )
+                IconButton(onClick = ::refreshCatalogue, enabled = !refreshing) {
+                    if (refreshing) {
+                        CircularProgressIndicator(modifier = Modifier.width(18.dp).height(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh marketplace", tint = Color.White)
+                    }
+                }
             }
         }
 
@@ -201,6 +217,17 @@ fun ExtensionsScreen(
                 }
             } else {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                    if (filtered.isEmpty()) {
+                        item {
+                            Text(
+                                if (query.isBlank() && category == null) "No extensions are published yet."
+                                else "No extensions match this search.",
+                                color = MUTED,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
+                    }
                     items(filtered, key = { it.id }) { entry ->
                         val record = installed.firstOrNull { it.id == entry.id }
                         val expanded = details == entry.id
@@ -442,6 +469,7 @@ private fun RegistryRow(
                 Spacer(Modifier.height(6.dp))
             }
             Text("Categories: ${entry.categories.joinToString().ifBlank { "none" }}", color = MUTED, fontSize = 10.sp)
+            Text("${entry.downloads} downloads · ${entry.releases.size} versions", color = MUTED, fontSize = 10.sp)
             Text("SDK: ${entry.sdkRange} · type: ${entry.type}", color = MUTED, fontSize = 10.sp)
             if (entry.permissions.isNotEmpty()) {
                 Text("Permissions: ${entry.permissions.joinToString()}", color = MUTED, fontSize = 10.sp)

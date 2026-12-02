@@ -3,13 +3,17 @@ package com.gratux.extensions
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.net.ServerSocket
 import java.security.MessageDigest
 import java.util.zip.ZipFile
+import kotlin.concurrent.thread
 
 /**
  * JVM tests for the parts of the extension platform that do not need Android:
@@ -57,6 +61,45 @@ class ExtensionPlatformTest {
         assertEquals(1, manifest.contributes.commands.size)
         assertEquals("demo.run", manifest.contributes.commands.first().id)
         assertNotNull(manifest.raw)
+    }
+
+    @Test
+    fun `parses file opener contributions and normalizes extensions`() {
+        val raw = manifestJson()
+        raw.getJSONObject("contributes").put(
+            "fileOpeners",
+            JSONArray().put(
+                JSONObject()
+                    .put("title", "Video Player")
+                    .put("extensions", JSONArray().put(".MP4").put("m4v"))
+                    .put("command", "demo.run")
+                    .put("priority", 10),
+            ),
+        )
+
+        val opener = ManifestParser.parse(raw, File("/tmp/demo")).contributes.fileOpeners.single()
+        assertEquals("Video Player", opener.title)
+        assertEquals(setOf("mp4", "m4v"), opener.extensions)
+        assertEquals("demo.run", opener.command)
+        assertEquals(10, opener.priority)
+    }
+
+    @Test
+    fun `rejects file opener that references an undeclared command`() {
+        val raw = manifestJson()
+        raw.getJSONObject("contributes").put(
+            "fileOpeners",
+            JSONArray().put(
+                JSONObject().put("extensions", JSONArray().put("mp4")).put("command", "demo.missing"),
+            ),
+        )
+
+        try {
+            ManifestParser.parse(raw, File("/tmp/demo"))
+            fail("Expected ManifestException")
+        } catch (e: ManifestException) {
+            assertTrue(e.message!!.contains("undeclared command 'demo.missing'"))
+        }
     }
 
     @Test
@@ -114,6 +157,42 @@ class ExtensionPlatformTest {
         assertEquals(0, Versions.compare("2.0.0", "2.0.0"))
     }
 
+    @Test
+    fun `remote registry uses cached catalogue for server errors`() = runBlocking {
+        val cacheDir = File(System.getProperty("java.io.tmpdir"), "gratux-registry-${System.nanoTime()}")
+        cacheDir.mkdirs()
+        File(cacheDir, "marketplace-registry.json").writeText(
+            """{"schemaVersion":1,"extensions":[{"id":"cached.example","name":"Cached extension"}]}""",
+        )
+
+        val server = ServerSocket(0)
+        var requestSeen = false
+        val serverThread = thread(isDaemon = true) {
+            server.accept().use { socket ->
+                socket.soTimeout = 5_000
+                val request = socket.getInputStream().bufferedReader()
+                requestSeen = request.readLine()?.startsWith("GET /api/v1/registry ") == true
+                while (request.readLine()?.isNotEmpty() == true) Unit
+                socket.getOutputStream().write(
+                    "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        .toByteArray(Charsets.US_ASCII),
+                )
+            }
+            server.close()
+        }
+
+        try {
+            val provider = RemoteRegistryProvider(cacheDir, "http://127.0.0.1:${server.localPort}")
+            assertEquals(listOf("cached.example"), provider.list().map { it.id })
+            serverThread.join(5_000)
+            assertTrue(requestSeen)
+            assertTrue(!serverThread.isAlive)
+        } finally {
+            server.close()
+            cacheDir.deleteRecursively()
+        }
+    }
+
     // ---------------------------------------------------------- permissions
 
     @Test
@@ -123,6 +202,15 @@ class ExtensionPlatformTest {
         assertTrue(Permissions.dangerOf("filesystem.write"))
         assertTrue(!Permissions.dangerOf("editor.read"))
         assertTrue(Permissions.label("network.request").isNotBlank())
+    }
+
+    @Test
+    fun `webview message is not delivered to a different active view`() {
+        val ui = ExtensionUiState()
+        ui.viewMessageSink = { viewId, _ -> viewId == "active-view" }
+
+        assertTrue(ui.postToView("active-view", "message"))
+        assertFalse(ui.postToView("inactive-view", "message"))
     }
 
     // ------------------------------------------------- bundled sample assets

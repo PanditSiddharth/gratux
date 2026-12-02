@@ -55,6 +55,11 @@ class RemoteRegistryProvider(
                     }
                     parsed
                 }
+                in 500..599 -> if (cacheFile.isFile) {
+                    parseCache()
+                } else {
+                    throw RegistryException("Marketplace answered HTTP $code")
+                }
                 else -> throw RegistryException("Marketplace answered HTTP $code")
             }
         } catch (e: RegistryException) {

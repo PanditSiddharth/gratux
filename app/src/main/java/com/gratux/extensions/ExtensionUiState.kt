@@ -92,6 +92,7 @@ data class PickedDocumentInfo(val uri: String, val name: String, val size: Long,
 
 data class DocumentPickRequest(
     val id: Long,
+    val extensionId: String,
     val mimeType: String,
     val multiple: Boolean,
 ) {
@@ -129,7 +130,7 @@ class ExtensionUiState {
     /** Webview HTML per contributed view id (set by the extension). */
     val viewHtml = mutableStateMapOf<String, String>()
     var viewRevision by mutableStateOf(0)
-    @Volatile var viewMessageSink: ((String, Any?) -> Unit)? = null
+    @Volatile var viewMessageSink: ((String, Any?) -> Boolean)? = null
     var pendingDocumentPick by mutableStateOf<DocumentPickRequest?>(null)
     var toasts = mutableStateListOf<String>()
     var lastError by mutableStateOf<String?>(null)
@@ -172,12 +173,13 @@ class ExtensionUiState {
         }
     }
 
-    fun postToView(viewId: String, message: Any?) {
-        viewMessageSink?.invoke(viewId, message)
+    fun postToView(viewId: String, message: Any?): Boolean {
+        val sink = viewMessageSink ?: return false
+        return sink(viewId, message)
     }
 
-    suspend fun requestDocumentPick(mimeType: String, multiple: Boolean): org.json.JSONArray {
-        val request = DocumentPickRequest(System.currentTimeMillis(), mimeType, multiple)
+    suspend fun requestDocumentPick(extensionId: String, mimeType: String, multiple: Boolean): org.json.JSONArray {
+        val request = DocumentPickRequest(System.currentTimeMillis(), extensionId, mimeType, multiple)
         pendingDocumentPick = request
         val documents = kotlinx.coroutines.withTimeoutOrNull(180_000) { request.answer.await() } ?: emptyList()
         pendingDocumentPick = null

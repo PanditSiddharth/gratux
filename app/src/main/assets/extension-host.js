@@ -404,15 +404,23 @@
       } catch (e) {
         payload = {};
       }
-      for (var id in modules) {
-        if (!Object.prototype.hasOwnProperty.call(modules, id)) continue;
+      // Activate first and check the provider afterwards. An extension registers its
+      // view provider inside activate(), so checking webviewViews synchronously used
+      // to skip the very extension that owns the view when activation was still in
+      // flight (first open after start-up). Each module is captured in its own
+      // closure: a shared `var ext` made every callback target the last module.
+      Object.keys(modules).forEach(function (id) {
         var ext = modules[id];
-        if (!ext.binding.state.webviewViews[viewId]) continue;
-        ensureActivated(ext, "onView:" + viewId).then(function (ok) {
-          if (!ok || !ext.internal) return;
-          ext.internal.resolveWebviewView(viewId, payload);
-        });
-      }
+        ensureActivated(ext, "onView:" + viewId)
+          .then(function (ok) {
+            if (!ok || !ext.internal) return;
+            if (!ext.binding.state.webviewViews[viewId]) return;
+            ext.internal.resolveWebviewView(viewId, payload);
+          })
+          .catch(function (e) {
+            ext.console.error("view " + viewId + " failed: " + (e && e.message ? e.message : e));
+          });
+      });
     },
 
     /** Native -> extension webview message. */

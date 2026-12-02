@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.Base64
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.gratux.BuildConfig
@@ -26,11 +27,15 @@ import com.gratux.ui.EditorBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
@@ -99,6 +104,7 @@ class ExtensionRuntime(
 
     private var host: ExtensionHost? = null
     private var hostReady = false
+    @Volatile private var contributionsReady = false
     private val manifests = ConcurrentHashMap<String, ExtensionManifest>()
     private val disabled = mutableSetOf<String>()
     private val watchCounter = AtomicLong(1)
@@ -135,6 +141,7 @@ class ExtensionRuntime(
         host = null
         isStarted = false
         hostReady = false
+        contributionsReady = false
         tokens.clear()
         identities.clear()
         commandOwners.clear()
@@ -145,7 +152,11 @@ class ExtensionRuntime(
         hostReady = true
         ui.log("platform", "info", "Extension host ready (SDK ${ExtensionPlatform.SDK_VERSION})")
         main.post {
-            loadAll()
+            try {
+                loadAll()
+            } finally {
+                contributionsReady = true
+            }
         }
     }
 
@@ -285,6 +296,13 @@ class ExtensionRuntime(
     fun runCommand(id: String, vararg args: Any?) {
         scope.launch {
             runCatching {
+                if (!contributionsReady) {
+                    val ready = withTimeoutOrNull(10_000) {
+                        while (!contributionsReady) delay(25)
+                        true
+                    }
+                    if (ready != true) throw ApiException("host_not_ready", "Extension host is not ready yet")
+                }
                 val array = JSONArray()
                 args.forEach { array.put(it ?: JSONObject.NULL) }
                 executeCommand("__ui__", id, array)
@@ -305,7 +323,14 @@ class ExtensionRuntime(
         deactivateAll()
         ui.views.clear()
         ui.extensionsRevision++
-        if (hostReady) loadAll()
+        if (hostReady) {
+            contributionsReady = false
+            try {
+                loadAll()
+            } finally {
+                contributionsReady = true
+            }
+        }
         callbacks.notifyExtensionsChanged()
     }
 
@@ -330,7 +355,28 @@ class ExtensionRuntime(
     fun closeView(viewId: String) {
         if (ui.activeViewId == viewId) ui.activeViewId = null
         host?.setViewVisibility(viewId, false)
+        // Drop the cached page with the WebView. Reusing it on the next open could load and
+        // send `ready` before the extension has registered its message listener again, which
+        // loses the first delivery (video/PDF/HTML stayed empty after reopening a view).
+        ui.viewHtml.remove(viewId)
+        ui.viewRevision++
     }
+
+    /** Resolves a WebView resource only when its canonical path stays in the package. */
+    fun resolveWebviewAsset(extensionId: String, relativePath: String): File? {
+        if (!extensionId.matches(Regex("^[a-z0-9][a-z0-9.-]*$")) ||
+            relativePath.isBlank() || relativePath.contains('\u0000')
+        ) return null
+        return runCatching {
+            val root = paths.packageDir(extensionId).canonicalFile
+            val file = File(root, relativePath).canonicalFile
+            file.takeIf { it.path.startsWith(root.path + File.separator) && it.isFile }
+        }.getOrNull()
+    }
+
+    /** Remote content in extension views is subject to the same explicit network grant as fetch(). */
+    fun canLoadRemoteViewContent(extensionId: String): Boolean =
+        allowed(extensionId, Permissions.NETWORK_REQUEST)
 
     /** Message posted by the WebView that renders a contributed view. */
     fun onViewHostMessage(viewId: String, message: Any?) {
@@ -392,7 +438,11 @@ class ExtensionRuntime(
         }
         scope.launch {
             try {
-                val result = asyncDispatch(extensionId, manifest, method, params)
+                val result = if (method in IO_METHODS) {
+                    withContext(io) { asyncDispatch(extensionId, manifest, method, params) }
+                } else {
+                    asyncDispatch(extensionId, manifest, method, params)
+                }
                 host.reply(requestId, result?.toString() ?: "null", null)
             } catch (e: ApiException) {
                 host.reply(requestId, null, e.message ?: "error")
@@ -606,8 +656,7 @@ class ExtensionRuntime(
                 JSONObject().put("ok", true)
             }
             "window.webviewPostMessage" -> {
-                ui.postToView(p.optString("viewId"), p.opt("message"))
-                JSONObject().put("delivered", true)
+                JSONObject().put("delivered", ui.postToView(p.optString("viewId"), p.opt("message")))
             }
             "window.showView" -> {
                 ui.activeViewId = p.optString("viewId")
@@ -626,6 +675,11 @@ class ExtensionRuntime(
 
             // ---------------------------------------------------------------- fs
             "fs.readFile" -> workspace.read(File(pathOf(p, extensionId, write = false)))
+            "fs.readFileBytes" -> {
+                val file = File(pathOf(p, extensionId, write = false))
+                if (!file.isFile) throw ApiException("io", "Path is not a file")
+                file.inputStream().use(::readBase64)
+            }
             "fs.writeFile" -> {
                 val file = File(pathOf(p, extensionId, write = true))
                 ensureInsideWorkspace(file.path, extensionId)
@@ -893,6 +947,7 @@ class ExtensionRuntime(
                 JSONObject().put("ok", true)
             }
             "android.pickDocument" -> ui.requestDocumentPick(
+                extensionId,
                 p.optString("mimeType", "*/*"),
                 p.optBoolean("multiple", false),
             )
@@ -901,6 +956,11 @@ class ExtensionRuntime(
                 context.contentResolver.openInputStream(uri)?.use {
                     it.readBytes().toString(Charsets.UTF_8)
                 } ?: throw ApiException("io", "Could not open document")
+            }
+            "android.readDocumentBytes" -> {
+                val uri = Uri.parse(p.optString("uri"))
+                context.contentResolver.openInputStream(uri)?.use(::readBase64)
+                    ?: throw ApiException("io", "Could not open document")
             }
             "android.writeDocument" -> {
                 val uri = Uri.parse(p.optString("uri"))
@@ -1067,10 +1127,11 @@ class ExtensionRuntime(
     private fun pathOf(p: JSONObject, key: String, extensionId: String, write: Boolean): String {
         val raw = p.optString(key)
         if (raw.isBlank()) throw ApiException("invalid", "A path is required")
-        val file = File(raw)
+        val file = File(raw).canonicalFile
+        val root = workspace.root.canonicalFile
         if (write) ensureInsideWorkspace(file.path, extensionId)
         if (!allowed(extensionId, Permissions.FILESYSTEM_UNRESTRICTED) &&
-            !file.absolutePath.startsWith(workspace.root.absolutePath)
+            file.path != root.path && !file.path.startsWith(root.path + File.separator)
         ) {
             throw ApiException(
                 "permission_denied",
@@ -1082,10 +1143,27 @@ class ExtensionRuntime(
 
     private fun ensureInsideWorkspace(path: String, extensionId: String) {
         if (allowed(extensionId, Permissions.FILESYSTEM_UNRESTRICTED)) return
-        val root = workspace.root.absolutePath
-        if (!File(path).absolutePath.startsWith(root + File.separator) && File(path).absolutePath != root) {
+        val root = workspace.root.canonicalPath
+        val target = File(path).canonicalPath
+        if (!target.startsWith(root + File.separator) && target != root) {
             throw ApiException("permission_denied", "Writing outside the workspace needs filesystem.unrestricted")
         }
+    }
+
+    private fun readBase64(input: InputStream): String {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        var total = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > MAX_BINARY_READ_BYTES) {
+                throw ApiException("too_large", "Binary document exceeds the 16 MB SDK read limit")
+            }
+            output.write(buffer, 0, read)
+        }
+        return Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
     }
 
     private fun offsetOf(position: JSONObject): Int {
@@ -1609,6 +1687,21 @@ class ExtensionRuntime(
 
     private companion object {
         const val RUNTIME_ID = "__runtime__"
+        const val MAX_BINARY_READ_BYTES = 16L * 1024 * 1024
+        private val IO_METHODS = setOf(
+            "workspace.findFiles",
+            "fs.readFile",
+            "fs.readFileBytes",
+            "fs.writeFile",
+            "fs.readDirectory",
+            "fs.createDirectory",
+            "fs.delete",
+            "fs.rename",
+            "fs.copy",
+            "android.readDocument",
+            "android.readDocumentBytes",
+            "android.writeDocument",
+        )
 
         /** method -> permission that must be declared AND granted. */
         private val PERMISSIONS: Map<String, String> = mapOf(
@@ -1623,6 +1716,7 @@ class ExtensionRuntime(
             "editor.setDecorations" to Permissions.EDITOR_DECORATIONS,
             "editor.clearDecorations" to Permissions.EDITOR_DECORATIONS,
             "fs.readFile" to Permissions.FILESYSTEM_READ,
+            "fs.readFileBytes" to Permissions.FILESYSTEM_READ,
             "fs.readFileSync" to Permissions.FILESYSTEM_READ,
             "fs.readDirectory" to Permissions.FILESYSTEM_READ,
             "fs.stat" to Permissions.FILESYSTEM_READ,
@@ -1656,6 +1750,7 @@ class ExtensionRuntime(
             "android.openUrl" to Permissions.ANDROID_OPEN_URL,
             "android.pickDocument" to Permissions.ANDROID_DOCUMENTS,
             "android.readDocument" to Permissions.ANDROID_DOCUMENTS,
+            "android.readDocumentBytes" to Permissions.ANDROID_DOCUMENTS,
             "android.writeDocument" to Permissions.ANDROID_DOCUMENTS,
             "storage.secretGet" to Permissions.STORAGE_SECRET,
             "storage.secretSet" to Permissions.STORAGE_SECRET,

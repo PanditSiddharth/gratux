@@ -365,6 +365,12 @@ var GratuxSdk = (() => {
     if (selector === void 0) return void 0;
     return selector;
   }
+  function decodeBase64(value) {
+    const binary = atob(value);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+    return bytes;
+  }
   function createExtensionApi(binding) {
     const transport = binding.transport;
     const state = binding.state;
@@ -695,7 +701,23 @@ var GratuxSdk = (() => {
           (result) => Boolean(result == null ? void 0 : result.delivered)
         ),
         onDidReceiveMessage: emitters.message.event,
-        asWebviewUri: (path) => Uri.file(path)
+        asWebviewUri: (path) => {
+          const extensionPath2 = String(binding.manifest.__extensionPath ?? "").replace(/[\\/]+$/, "");
+          let relativePath = path;
+          if (path.startsWith("file:")) relativePath = Uri.parse(path).fsPath;
+          if (extensionPath2 && (relativePath === extensionPath2 || relativePath.startsWith(`${extensionPath2}/`))) {
+            relativePath = relativePath.slice(extensionPath2.length);
+          } else if (relativePath.startsWith("/")) {
+            throw new Error("Webview resources must be inside the extension package");
+          }
+          const segments = relativePath.split(/[\\/]+/).filter((segment) => segment && segment !== ".");
+          if (segments.some((segment) => segment === "..")) {
+            throw new Error("Webview resource path cannot escape the extension package");
+          }
+          return Uri.parse(
+            `https://gratux.extension/${encodeURIComponent(binding.extensionId)}/${segments.map(encodeURIComponent).join("/")}`
+          );
+        }
       };
       const view = {
         viewId,
@@ -852,6 +874,7 @@ var GratuxSdk = (() => {
     };
     const fs = {
       readFile: (path) => post("fs.readFile", { path }),
+      readFileBytes: async (path) => decodeBase64(await post("fs.readFileBytes", { path })),
       readFileSync: (path) => sync("fs.readFileSync", { path }) ?? "",
       writeFile: async (path, content) => {
         await post("fs.writeFile", { path, content });
@@ -1213,6 +1236,7 @@ var GratuxSdk = (() => {
       getDeviceInfo: () => sync("android.deviceInfo"),
       pickDocument: (options) => post("android.pickDocument", options ?? {}),
       readDocument: (uri) => post("android.readDocument", { uri }),
+      readDocumentBytes: async (uri) => decodeBase64(await post("android.readDocumentBytes", { uri })),
       writeDocument: async (uri, content) => (await post("android.writeDocument", { uri, content })).ok,
       onDidChangeLifecycle: nativeEvent("android.lifecycle")
     };

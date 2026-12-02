@@ -60,7 +60,29 @@ class EditorState(
         if (dirty) save()
     }
 
+    /**
+     * Why [target] must not go into the text editor, or null when it is fine. Binary and
+     * very large files are refused instead of being read into memory as one String.
+     */
+    private fun refusalFor(target: File): String? {
+        if (!target.isFile) return null // workspace.read reports the real problem
+        if (BinaryFiles.looksBinary(target)) {
+            return "${target.name} is a binary file and cannot be edited as text. " +
+                "Install an extension that opens .${target.extension.lowercase()} files (Extensions)."
+        }
+        if (target.length() > BinaryFiles.MAX_TEXT_BYTES) {
+            return "${target.name} is ${target.length() / 1024 / 1024} MB; " +
+                "the text editor opens files up to ${BinaryFiles.MAX_TEXT_BYTES / 1024 / 1024} MB."
+        }
+        return null
+    }
+
     fun open(target: File) {
+        val refusal = refusalFor(target)
+        if (refusal != null) {
+            message = refusal
+            return
+        }
         saveBeforeSwitch()
         runCatching {
             text = workspace.read(target)
@@ -78,10 +100,20 @@ class EditorState(
         saveBeforeSwitch()
         runCatching {
             val name = displayName(target)
-            val content = context.contentResolver.openInputStream(target)?.use {
-                it.readBytes().toString(Charsets.UTF_8)
+            val size = sizeOf(target)
+            if (BinaryFiles.isKnownBinaryName(name)) {
+                error("$name is a binary file and cannot be edited as text.")
+            }
+            if (size > BinaryFiles.MAX_TEXT_BYTES) {
+                error("$name is ${size / 1024 / 1024} MB; the text editor opens files up to ${BinaryFiles.MAX_TEXT_BYTES / 1024 / 1024} MB.")
+            }
+            val bytes = context.contentResolver.openInputStream(target)?.use {
+                it.readBytes()
             } ?: error("Could not read the selected file")
-            text = content
+            if (bytes.size > BinaryFiles.MAX_TEXT_BYTES || BinaryFiles.hasNul(bytes)) {
+                error("$name is a binary or oversized file and cannot be edited as text.")
+            }
+            text = bytes.toString(Charsets.UTF_8)
             file = null
             uri = target
             uriName = name
@@ -165,5 +197,17 @@ class EditorState(
                 }
             }
         return target.lastPathSegment ?: "Untitled"
+    }
+
+    /** Size in bytes reported by the provider, or -1 when unknown. */
+    private fun sizeOf(target: Uri): Long {
+        context.contentResolver.query(target, arrayOf(OpenableColumns.SIZE), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (index >= 0 && !cursor.isNull(index)) return cursor.getLong(index)
+                }
+            }
+        return -1L
     }
 }

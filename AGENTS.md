@@ -4,7 +4,7 @@ Read this first. It tells you what Gratux is, how it is built, what has already 
 and what is still open. Keep it up to date: when you change something important, add a line
 to "Change log" and fix any section that became wrong.
 
-Last updated: 2026-12-02.
+Last updated: 2026-12-03.
 
 ---
 
@@ -152,12 +152,14 @@ the shell restarts). `IdeShortcuts.handler` is registered in `IdeScreen`; it imp
 Ctrl+S / Ctrl+Shift+P / Ctrl+Shift+E / Ctrl+` and the silent save that `MainActivity.onStop`
 requests.
 
-**Extension platform** (`extensions/`, `sdk/`, `assets/extension-host.*`) — a VS Code-inspired
+**Extension platform** (`app/src/main/java/com/gratux/extensions/`, `../gratux-sdk/`,
+`app/src/main/assets/extension-host.*`) — a VS Code-inspired
 (not VS Code compatible) extension system. Extensions are TypeScript, transpiled to plain JS,
 packed as `.gxpkg` (zip with `gratux.json` + `dist/extension.js`). `ExtensionManifest` validates
-the manifest and semver; `ExtensionRegistry` reads the bundled `assets/extensions/registry.json`
-through an abstract provider (asset today, remote later); `ExtensionInstaller` downloads/copies,
-verifies SHA-256, extracts safely to staging, rolls back on failure and stores grants;
+the manifest and semver; `ExtensionRegistry` merges the bundled registry with the live marketplace
+at `gratux.studic.in` (package downloads redirect to the R2 public domain `api.gratux.studic.in`)
+and caches the last good catalogue with its ETag; `ExtensionInstaller` downloads/copies, verifies
+SHA-256, extracts safely to staging, rolls back on failure and stores grants;
 `ExtensionStore` keeps installed state, permissions and settings in app-private storage;
 `ExtensionHost` is a hidden shared WebView (attached 1×1 in `MainScreen`) that evaluates each
 extension in its own closure with a per-extension random token, so Kotlin resolves the real
@@ -165,13 +167,14 @@ extension id from the token (`ExtensionRuntime.resolveToken`) and never trusts a
 id; `ExtensionRuntime` is the dispatcher (sync `@JavascriptInterface` for fs/storage/config/
 info, async request/reply for editor/terminal/network/AI/UI) and enforces declared **and**
 granted permissions per method. `ExtensionUiState` + `ExtensionContributionsUi` render status
-bar items, dialogs/quick picks/input boxes, progress, output channels and WebView views;
+bar items, dialogs/quick picks/input boxes, progress, output channels and expandable WebView views
+(package-local assets, permission-gated remote resources and native HTML video fullscreen);
 `ExtensionsScreen` is the in-app store (browse/search/categories/details/versions/install/
 uninstall/enable/disable/update/permissions/compatibility). Legacy `manifest.json` extensions
 still run through the old `ExtensionManager`; both kinds are listed in the Extensions page.
-`sdk/` holds the published-style TypeScript SDK (`src/`), five samples, templates, tests and
+`../gratux-sdk/` holds the published-style TypeScript SDK (`src/`), five samples, templates, tests and
 the build/validation scripts. `assets/editor-gx.js` exposes `GxEditor` over the patched
-`window.__gxCM` handle; `assets/extension-sdk.js` is generated from `sdk/src` (never edit it).
+`window.__gxCM` handle; `assets/extension-sdk.js` is generated from `../gratux-sdk/src` (never edit it).
 
 ## 5. What has been done (history of the work so far)
 
@@ -210,10 +213,25 @@ the build/validation scripts. `assets/editor-gx.js` exposes `GxEditor` over the 
    instead of a spool directory.
 5. `docs/KNOWN_ISSUES.md` rewritten; this `AGENTS.md` added.
 6. **Extension platform + TypeScript SDK** (2026-12-02): new `extensions/` Kotlin package,
-   `sdk/` TypeScript SDK, hidden WebView host, Extensions page, bundled registry and five
+   `../gratux-sdk/` TypeScript SDK, hidden WebView host, Extensions page, bundled registry and five
    sample packages; `editor.bundle.js` patched with `window.__gxCM` and `editor-gx.js` added;
    `AiClient.stream`, `LspManager` extension servers and `TermuxTerminalSession` accessors
-   extended for extensions. Details in `docs/EXTENSION_PLATFORM.md` and `sdk/README.md`.
+   extended for extensions. Details in `docs/EXTENSION_PLATFORM.md` and `../gratux-sdk/README.md`.
+7. **Marketplace-backed extension views (2026-12-02)**: documented the live catalogue/R2
+   contract and updated the Extensions screen with refresh, search-result states and registry
+   metadata. Catalogue HTTP 5xx responses fall back to the last valid cache. SDK
+   `webview.asWebviewUri()` resolves package-local assets through a canonical-path-checked app
+   route; extension WebViews gate remote resources on `network.request`, support browser
+   navigation/file selection, expansion and HTML video fullscreen. Binary workspace/document
+   reads let PDF.js process local files (PDF rendering itself is supplied by the extension).
+   SDK build scripts locate the app whether the repos are siblings or the SDK is nested.
+8. **Workspace file openers and binary-safe editor (2026-12-03)**: added validated
+   `contributes.fileOpeners`, explorer dispatch to extension commands, permission-checked
+   workspace and Android document-provider streaming with HTTP Range support, and
+   binary/oversized-file refusal in the text editor. Command palette query auto-focuses when
+   opened. HTML, MP4 and PDF extensions declare file openers; workspace and picker videos/PDFs
+   stream instead of being loaded as one large byte array. Build and phone playback still need
+   verification.
 
 ## 6. Current state of the repository
 
@@ -221,14 +239,17 @@ the build/validation scripts. `assets/editor-gx.js` exposes `GxEditor` over the 
   (the rename moved/deleted `com/gratux/app/**` and added `com/gratux/**`; asset scripts and
   docs changed). Nothing has been committed. `AGENTS.md` and `docs/KNOWN_ISSUES.md` were
   untracked before this session; the extension platform adds new untracked trees
-  (`app/src/main/java/com/gratux/extensions/`, `sdk/`, `docs/EXTENSION_PLATFORM.md`,
+  (`app/src/main/java/com/gratux/extensions/`, sibling `../gratux-sdk/`, `docs/EXTENSION_PLATFORM.md`,
   `app/src/main/assets/extensions/`, `extension-host.*`, `extension-sdk.js`, `editor-gx.js`,
   `app/src/test/`).
 - `app/src/main/java/com/gratux/ui/components/` is an empty leftover directory from the rename
   (git does not track empty dirs, so it only exists in the working copy — safe to delete).
-- `./gradlew :app:assembleDebug :app:testDebugUnitTest` passes (2026-12-02) and the APK contains
-  `assets/extensions/*.gxpkg`, `registry.json`, `extension-sdk.js` and `extension-host.*`.
-  `cd sdk && npm test` passes 12/12; Kotlin JVM tests pass 9/9. Not run on a device.
+- `./gradlew :app:testDebugUnitTest :app:assembleRelease` passes (2026-12-03); Android JVM tests
+  pass 14/14. The installable APK is `app/build/outputs/apk/release/app-release.apk` (version
+  0.1.5, versionCode 6). `cd ../extensions && npm run typecheck && npm run build` passes;
+  HTML Runner 1.0.2, PDF Reader 1.0.4 and MP4 Player 1.0.5 are built and published to the
+  marketplace. File openers and workspace/picked-media streaming are still not exercised on a
+  device.
 - Shell scripts syntax-checked on 2026-12-01: `bash -n sid.sh`,
   `dash -n doctor.sh`, `dash -n gratux.sh` all pass.
 
@@ -259,9 +280,16 @@ the build/validation scripts. `assets/editor-gx.js` exposes `GxEditor` over the 
   dependencies are not downloaded again (needs version-constraint care).
 - **Extension platform, not run on a device**: WebView host lifecycle/throttling, the
   `AndroidView` 1×1 container, editor decorations via DOM classes, terminal echo streaming,
-  Android document picker, and the real install flow from `assets/extensions/*.gxpkg` are
-  covered by unit/smoke tests only. Language providers are stored but the native editor does
-  not request completion/hover/definition/formatting/code-action/symbol results yet
+  video fullscreen and file selection, binary reads, Android document picker, and the real
+  install flow from
+  `assets/extensions/*.gxpkg` are covered by unit/smoke tests only. The contributed-view
+  lifecycle, `resolveView` dispatch, PDF canvas, media autoplay, the page-bridge/`ready`
+  handshake and the inline-overlay window/touch problem were fixed on 2026-12-03 after three
+  device reports; contributed views now open in a full-window WebView dialog and MP4 Player
+  1.0.5 reports unsupported codecs.
+  Re-test all three preview extensions (HTML/MP4/PDF, workspace and picked files, streamed
+  and compatibility paths) on a phone. Language providers are
+  stored but the native editor does not request completion/hover/definition/formatting/code-action/symbol results yet
   (documented partial support). WebSocket is real but inside the shared JS sandbox; there is
   no Node.js host yet. See `docs/EXTENSION_PLATFORM.md` §"Support matrix".
 
@@ -282,9 +310,86 @@ the build/validation scripts. `assets/editor-gx.js` exposes `GxEditor` over the 
 
 ## 9. Change log
 
+- 2026-12-03 (third device round: empty views and dead panel buttons): the reported symptom
+  was an open panel with its title/toolbar visible but no PDF/video/HTML content, Reload/Open
+  doing nothing, and no preview entry for HTML files.
+  - The page bridge (`acquireGratuxApi`) was defined only from `onPageFinished`, while each
+    view page ran its own script earlier. `ready` was dropped, yet the page had already set
+    `announced = true`; the extension therefore never delivered the file and every page
+    button (`Reload`, `Open…`, `pick`) stayed dead. The host now injects the bridge into the
+    view HTML before parsing (`withViewBridge`) and still re-defines it on page start/finish.
+  - All three extensions only mark themselves announced after `send()` actually reached the
+    bridge, retry at 300 ms and 1500 ms, and register `onDidReceiveMessage` before assigning
+    `webview.html` (so the first message cannot be emitted before a listener exists).
+  - As a safety net the host sends one synthetic `{"type":"ready"}` per load if the page has
+    not reported ready within 2 s.
+  - HTML Runner 1.0.2, PDF Reader 1.0.4 and MP4 Player 1.0.5 are published; app 0.1.5
+    (versionCode 6).
+- 2026-12-03 (explorer preview entry, build visibility): the long-press menu only offered
+  "Open with …" for files the editor refuses (video/PDF), so an HTML file had no preview
+  action. `openerTitle` now returns any installed opener, and "Open with HTML Runner" works
+  on `.html`/`.htm`. A contributed view also reloads when its `AndroidView` WebView is
+  recreated but the HTML string is unchanged. The status bar and extension view header show
+  the running app version (`v0.1.5`) so a report can identify the installed build. App 0.1.5
+  (versionCode 6).
+- 2026-12-03 (embedded view window, second device round): the preview panels opened with
+  audio but no visible picture, and neither the panel's Close button nor the video controls
+  responded. An inline Compose overlay shares the window with the editor, the IME and the
+  1×1 extension-host WebView, so the WebView surface/touch could end up behind other layers.
+  - Contributed views now render full-window in their own `Dialog` (`usePlatformDefaultWidth =
+    false`, back press dismisses, outside tap does not). The dialog owns Close/back, the
+    WebView gets a real full-size viewport, and the IME is hidden when a view opens. This is
+    the "embedded browser" host: Android's WebView *is* the embedded Chromium engine, so no
+    Custom Tab (external) or GeckoView (whole second engine) is needed.
+  - The expand toggle is gone; a contributed view is always full-screen.
+  - HTML video fullscreen now has a visible **Close** button. Previously the fullscreen
+    dialog had no chrome, so a black/audio-only video looked like a frozen app.
+  - MP4 Player 1.0.4 shows the `<video>` from `loadeddata`/`playing` (not only
+    `loadedmetadata`) and, when playback has audio but `videoWidth` stays 0, explains that the
+    codec has no decodable picture instead of leaving a black stage. Published.
+  - `closeView` now drops the cached view HTML with the WebView. Reopening a view could
+    otherwise load the cached page and send `ready` before the extension re-registered its
+    message listener, losing the first delivery.
+  - App version 0.1.4 (versionCode 5).
+- 2026-12-03 (extension panels on device): fixed the first device-test failures of the three
+  preview extensions.
+  - `ExtensionViewPanel` stored the WebView in Compose state and used it as a `DisposableEffect`
+    key; the state write in `AndroidView.factory` restarted the effect, whose `onDispose`
+    destroyed the freshly created WebView, cleared the message sink and called `closeView`.
+    Panels therefore came up blank/white (only half the screen, at the bottom). The sink now
+    follows the WebView without owning it, the WebView is destroyed by `AndroidView.onRelease`,
+    and the panel is keyed by view id so switching views gets a fresh WebView.
+  - `GratuxHost.resolveView` captured `var ext` in async callbacks (all callbacks used the last
+    loaded extension) and checked the view provider before activation. With several extensions
+    installed only one could ever resolve its view; the first open after start-up could skip
+    activation entirely. It now activates first and captures each module in its own closure.
+  - PDF Reader page script used `page` (undeclared at that point) instead of `canvas` before
+    rendering, so `renderPage` threw before the first page and the panel showed "This PDF could
+    not be opened". Renamed to `pdfPage` and fixed the canvas visibility calls (1.0.3,
+    published to the marketplace).
+  - Extension views now allow programmatic `video.play()` (`mediaPlaybackRequiresUserGesture =
+    false`), which the MP4 player needs because delivery starts from a native tap, not a
+    WebView gesture.
+  - File explorer: a tap only uses a file opener for files the editor cannot show (video,
+    PDF, ...). Text files such as HTML open in the editor again. The long-press menu now has
+    "Open with <preview>" (runs the claiming extension even for text files) and "Open in
+    editor" (bypasses the opener entirely).
+  - `window.webviewPostMessage` now reports `delivered: false` when no view is mounted instead
+    of always claiming success.
+- 2026-12-03 (file opening and media playback): added `contributes.fileOpeners` to the SDK and
+  Android manifest parser; file explorer taps dispatch the matching extension command. Added
+  workspace and picked-document streaming with Range support, extended HTML/MP4/PDF extensions
+  to handle direct file opens, and refused binary/oversized text-editor loads so they cannot
+  stall the IDE. The command palette focuses its query when shown. Runtime behavior still needs
+  phone testing.
+- 2026-12-03 (large picked media): added an Android document-provider stream route guarded by
+  each extension's `android.documents` grant. MP4 and PDF now stream picked files directly
+  through the WebView, rather than routing them through the 16 MB base64 read API. Built app
+  v0.1.2 and published MP4 Player/PDF Reader v1.0.2; marketplace listing descriptions now state
+  that picked media streams without the per-read cap. Phone playback remains unverified.
 - 2026-12-02 (extension platform + TypeScript SDK): added the `com.gratux.extensions` package
   (manifest/registry/store/installer/host/runtime/UI state/permissions/secrets/AI streams),
-  `sdk/` (TypeScript SDK, five samples, templates, tests, `build-samples.mjs`,
+  `../gratux-sdk/` (TypeScript SDK, five samples, templates, tests, `build-samples.mjs`,
   `validate-extension.mjs`), the hidden WebView host (`extension-host.html/.js`,
   generated `extension-sdk.js`), `editor-gx.js` + `window.__gxCM` in `editor.bundle.js`,
   `ExtensionsScreen`/`ExtensionContributionsUi`, `MainScreen` wiring (1×1 host container,
@@ -293,7 +398,8 @@ the build/validation scripts. `assets/editor-gx.js` exposes `GxEditor` over the 
   `registry.json`. Supporting changes: `AiClient.stream`, extension language servers in
   `LspManager`, selection/document callbacks in `CodeMirrorEditor`/`EditorPanel`,
   `EditorBridge.evalWithResult`, `TermuxTerminalSession` cwd/pid/resize. Verified with
-  `./gradlew :app:assembleDebug :app:testDebugUnitTest` (9/9) and `cd sdk && npm test` (12/12);
+  `./gradlew :app:assembleDebug :app:testDebugUnitTest` (9/9) and
+  `cd ../gratux-sdk && npm test` (12/12);
   not yet run on a device.
 - 2026-12-01 (documentation): added `docs/gratux-documentation.html` (print CSS, A4),
   `docs/Gratux-Documentation.pdf` (20 pages: architecture, prefix patching, sid, Node/Next.js,
