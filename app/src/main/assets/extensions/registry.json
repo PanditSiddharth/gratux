@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-01T23:31:20.104Z",
+  "extensions": [
+    {
+      "id": "gratux-samples.json-tools",
+      "name": "JSON Tools",
+      "description": "Format, minify and sort JSON documents without leaving the editor.",
+      "longDescription": "Format, minify and sort the JSON document that is open in the editor. - Edits go through `editor.applyEdits`, so CodeMirror's undo history stays valid. - Formatting keeps tabs when the document already uses tabs. - Invalid JSON is reported with the parser message instead of a half-edit. | Command | Effect | | --- | --- | | `JSON: Format document` | Pretty-print with 2 spaces (or tabs) | | `JSON: Minify document` | Remove all insignificant whitespace | | `JSON: Sort keys` | Recursively sort object keys | `editor.read`, `editor.write`, `commands.register`, `ui.notifications`. cd sdk npm run build:samples",
+      "version": "1.0.0",
+      "publisher": "gratux-samples",
+      "type": "typescript",
+      "sdk": "^1.0.0",
+      "categories": [
+        "Editing",
+        "Utility"
+      ],
+      "permissions": [
+        "editor.read",
+        "editor.write",
+        "commands.register",
+        "ui.notifications"
+      ],
+      "verified": true,
+      "repository": "",
+      "releases": [
+        {
+          "version": "1.0.0",
+          "package": "asset:extensions/gratux-samples.json-tools.gxpkg",
+          "hash": "sha256:90b3e06f5cd26606e480f7437e9d385f4d821efd097e6b796da097a82713dc27",
+          "date": "2026-12-01",
+          "notes": "Format, minify and sort JSON documents without leaving the editor."
+        }
+      ]
+    },
+    {
+      "id": "gratux-samples.project-dashboard",
+      "name": "Project Dashboard",
+      "description": "A WebView panel with project statistics, device information and quick actions.",
+      "longDescription": "A contributed WebView view (`contributes.views`) showing project and device statistics inside the IDE. - Workspace name, root, file count and top file extensions. - Device model, Android version, ABI and the Gratux prefix. - Two-way messaging: the page sends `ready`, `refresh` and `copy`; the extension re-renders the HTML and calls the native clipboard. - The page is fully offline: inline CSS/JS, no external requests. Open it from the command palette: **View: Project Dashboard**, or run `Dashboard: Open`. | Permission | Why | | --- | --- | | `workspace.read` | Enumerate workspace files | | `android.clipboard` | Copy the summary | | `ui.sidebar` | Register the WebView view provider | | `ui.pa",
+      "version": "1.0.0",
+      "publisher": "gratux-samples",
+      "type": "typescript",
+      "sdk": "^1.0.0",
+      "categories": [
+        "UI",
+        "Utility"
+      ],
+      "permissions": [
+        "workspace.read",
+        "android.clipboard",
+        "ui.sidebar",
+        "ui.panel",
+        "commands.register",
+        "ui.notifications"
+      ],
+      "verified": true,
+      "repository": "",
+      "releases": [
+        {
+          "version": "1.0.0",
+          "package": "asset:extensions/gratux-samples.project-dashboard.gxpkg",
+          "hash": "sha256:898ee77499de82c4a3885a98d0b742b5b7563836efde108e7366cf81e337fe77",
+          "date": "2026-12-01",
+          "notes": "A WebView panel with project statistics, device information and quick actions."
+        }
+      ]
+    },
+    {
+      "id": "gratux-samples.terminal-runner",
+      "name": "Quick Runner",
+      "description": "Runs the active file in a real Gratux terminal (Node, Python, shell, Go) and keeps the output in a channel.",
+      "longDescription": "Runs the active file in a real Gratux terminal and mirrors the tail of the terminal buffer into an output channel. Supported: `.js`, `.mjs`, `.cjs` (node), `.py` (python), `.sh` (bash), `.go` (go run), `.rb` (ruby). - Creates a real `TermuxTerminalSession` PTY in the workspace root. - Executes the command with `terminal.execute`; nothing is simulated. - Polls `terminal.read` until the exit marker appears (60 s limit) and shows the last 120 lines in the **Runner** output channel. - Shell-safe quoting for paths with spaces or quotes. | Permission | Why | | --- | --- | | `editor.read` | Know which file is active | | `terminal.execute` | Create the terminal and run the command | | `terminal.read",
+      "version": "1.0.0",
+      "publisher": "gratux-samples",
+      "type": "typescript",
+      "sdk": "^1.0.0",
+      "categories": [
+        "Terminal",
+        "Utility"
+      ],
+      "permissions": [
+        "editor.read",
+        "terminal.execute",
+        "terminal.read",
+        "workspace.read",
+        "commands.register",
+        "ui.notifications"
+      ],
+      "verified": true,
+      "repository": "",
+      "releases": [
+        {
+          "version": "1.0.0",
+          "package": "asset:extensions/gratux-samples.terminal-runner.gxpkg",
+          "hash": "sha256:0458d86984a8b30dc76493fb38960afee708cf39a90c050d3e6015d6ee83706b",
+          "date": "2026-12-01",
+          "notes": "Runs the active file in a real Gratux terminal (Node, Python, shell, Go) and keeps the output in a channel."
+        }
+      ]
+    },
+    {
+      "id": "gratux-samples.todo-tree",
+      "name": "TODO Tree",
+      "description": "Scans the workspace for TODO, FIXME, HACK and XXX comments and jumps to them.",
+      "longDescription": "Scans the workspace for `TODO`, `FIXME`, `HACK`, `XXX` and `NOTE` comments and lets you jump to any match. - Uses `workspace.findFiles` + `fs.readFile` (real files under the workspace root). - Skips `node_modules`, `.git`, `dist`, `build`, `.gradle`, `.next` and `vendor`. - Shows progress while scanning and caps files at 500 / 300 matches. - Selecting a match opens the file at the exact line and column. | Permission | Why | | --- | --- | | `workspace.read` | Enumerate and open workspace files | | `filesystem.read` | Read file contents | | `commands.register` | Contribute the scan command | | `ui.notifications` | Progress, quick pick and messages | cd sdk npm run build:samples",
+      "version": "1.0.0",
+      "publisher": "gratux-samples",
+      "type": "typescript",
+      "sdk": "^1.0.0",
+      "categories": [
+        "Productivity",
+        "Navigation"
+      ],
+      "permissions": [
+        "workspace.read",
+        "filesystem.read",
+        "commands.register",
+        "ui.notifications"
+      ],
+      "verified": true,
+      "repository": "",
+      "releases": [
+        {
+          "version": "1.0.0",
+          "package": "asset:extensions/gratux-samples.todo-tree.gxpkg",
+          "hash": "sha256:9726a8878e09bbc38f66cec368382d9098db2d11126637abfc737c2113eb2274",
+          "date": "2026-12-01",
+          "notes": "Scans the workspace for TODO, FIXME, HACK and XXX comments and jumps to them."
+        }
+      ]
+    },
+    {
+      "id": "gratux-samples.word-count",
+      "name": "Word Count",
+      "description": "Live word, character and line count in the status bar, plus a statistics command.",
+      "longDescription": "Live word, character and line statistics for the active document. - Status bar entry updates as you type (real editor change events). - `Word Count: Show statistics` in the command palette opens a summary. - Nothing leaves the device: the extension only reads the active document. | Permission | Why | | --- | --- | | `editor.read` | Count words in the active document | | `commands.register` | Contribute the statistics command | | `ui.statusbar` | Show the counter in the status bar | | `ui.notifications` | Show the summary message | cd sdk npm run build:samples The package is written to `app/src/main/assets/extensions/gratux-samples.word-count.gxpkg` and listed in `registry.json`.",
+      "version": "1.0.0",
+      "publisher": "gratux-samples",
+      "type": "typescript",
+      "sdk": "^1.0.0",
+      "categories": [
+        "Editing",
+        "Productivity"
+      ],
+      "permissions": [
+        "editor.read",
+        "commands.register",
+        "ui.statusbar",
+        "ui.notifications"
+      ],
+      "verified": true,
+      "repository": "",
+      "releases": [
+        {
+          "version": "1.0.0",
+          "package": "asset:extensions/gratux-samples.word-count.gxpkg",
+          "hash": "sha256:7cecdac613abbe60e7e079056ad764f0c08bb9da21f73916073fc645f05ae496",
+          "date": "2026-12-01",
+          "notes": "Live word, character and line count in the status bar, plus a statistics command."
+        }
+      ]
+    }
+  ]
+}
