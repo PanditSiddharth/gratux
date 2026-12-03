@@ -99,6 +99,24 @@ data class DocumentPickRequest(
     val answer = CompletableDeferred<List<PickedDocumentInfo>>()
 }
 
+data class ExtensionPermissionRequest(
+    val id: Long,
+    val extensionId: String,
+    val extensionName: String,
+    val permission: String,
+    val label: String,
+    val description: String,
+) {
+    val answer = CompletableDeferred<Boolean>()
+}
+
+data class AndroidPermissionRequest(
+    val id: Long,
+    val permission: String,
+) {
+    val answer = CompletableDeferred<Boolean>()
+}
+
 data class ExtensionProblem(
     val uri: String,
     val severity: Int,
@@ -132,6 +150,8 @@ class ExtensionUiState {
     var viewRevision by mutableStateOf(0)
     @Volatile var viewMessageSink: ((String, Any?) -> Boolean)? = null
     var pendingDocumentPick by mutableStateOf<DocumentPickRequest?>(null)
+    val permissionRequests = mutableStateListOf<ExtensionPermissionRequest>()
+    val androidPermissionRequests = mutableStateListOf<AndroidPermissionRequest>()
     var toasts = mutableStateListOf<String>()
     var lastError by mutableStateOf<String?>(null)
     var extensionsRevision by mutableStateOf(0)
@@ -200,6 +220,44 @@ class ExtensionUiState {
         pendingDocumentPick?.let {
             it.answer.complete(documents)
             pendingDocumentPick = null
+        }
+    }
+
+    suspend fun requestPermission(request: ExtensionPermissionRequest): Boolean {
+        val existing = permissionRequests.firstOrNull {
+            it.extensionId == request.extensionId && it.permission == request.permission
+        }
+        val pending = existing ?: request.also { permissionRequests.add(it) }
+        return try {
+            kotlinx.coroutines.withTimeoutOrNull(180_000) { pending.answer.await() } ?: false
+        } finally {
+            permissionRequests.remove(pending)
+        }
+    }
+
+    fun answerPermission(id: Long, granted: Boolean) {
+        permissionRequests.firstOrNull { it.id == id }?.let {
+            it.answer.complete(granted)
+            permissionRequests.remove(it)
+        }
+    }
+
+    suspend fun requestAndroidPermission(permission: String): Boolean {
+        val existing = androidPermissionRequests.firstOrNull { it.permission == permission }
+        val pending = existing ?: AndroidPermissionRequest(System.currentTimeMillis(), permission).also {
+            androidPermissionRequests.add(it)
+        }
+        return try {
+            kotlinx.coroutines.withTimeoutOrNull(180_000) { pending.answer.await() } ?: false
+        } finally {
+            androidPermissionRequests.remove(pending)
+        }
+    }
+
+    fun answerAndroidPermission(id: Long, granted: Boolean) {
+        androidPermissionRequests.firstOrNull { it.id == id }?.let {
+            it.answer.complete(granted)
+            androidPermissionRequests.remove(it)
         }
     }
 

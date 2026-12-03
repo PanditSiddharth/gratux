@@ -115,6 +115,12 @@ class ExtensionRuntime(
     var isStarted: Boolean = false
         private set
 
+    init {
+        lsp.setExtensionPermissionChecker { extensionId ->
+            allowed(extensionId, Permissions.LSP_REGISTER)
+        }
+    }
+
     // --------------------------------------------------------------- lifecycle
 
     @Volatile
@@ -137,6 +143,7 @@ class ExtensionRuntime(
     }
 
     fun stop() {
+        deactivateAll()
         host?.dispose()
         host = null
         isStarted = false
@@ -240,10 +247,12 @@ class ExtensionRuntime(
 
     fun deactivateAll() {
         tokens.keys.forEach { id -> host?.deactivate(id) }
+        manifests.keys.toList().forEach(lsp::unregisterExtensionServers)
         tokens.clear()
         identities.clear()
         commandOwners.clear()
         manifests.clear()
+        disabled.clear()
     }
 
     /** Called by the IDE when the open document changed. */
@@ -345,6 +354,23 @@ class ExtensionRuntime(
         return out
     }
 
+    fun snippetsJson(): String {
+        val snippets = JSONArray()
+        for (entry in store.all()) {
+            if (!entry.enabled) continue
+            val manifest = manifests[entry.id] ?: continue
+            manifest.contributes.snippets.forEach { snippet ->
+                snippets.put(
+                    JSONObject()
+                        .put("language", snippet.language)
+                        .put("prefix", snippet.prefix)
+                        .put("body", snippet.body),
+                )
+            }
+        }
+        return snippets.toString()
+    }
+
     /** Called by the IDE when the user opens a contributed view. */
     fun openView(viewId: String) {
         ui.activeViewId = viewId
@@ -430,18 +456,18 @@ class ExtensionRuntime(
             host.reply(requestId, null, "Extension is not installed or not loaded")
             return
         }
-        try {
-            checkPermission(manifest, entry, method)
-        } catch (e: ApiException) {
-            host.reply(requestId, null, e.message ?: "Permission denied")
-            return
-        }
         scope.launch {
             try {
-                val result = if (method in IO_METHODS) {
-                    withContext(io) { asyncDispatch(extensionId, manifest, method, params) }
+                val result = if (method == "permissions.request") {
+                    val permission = params.optString("permission").trim()
+                    JSONObject().put("granted", requestPermission(extensionId, manifest, permission))
                 } else {
-                    asyncDispatch(extensionId, manifest, method, params)
+                    ensurePermission(extensionId, manifest, method)
+                    if (method in IO_METHODS) {
+                        withContext(io) { asyncDispatch(extensionId, manifest, method, params) }
+                    } else {
+                        asyncDispatch(extensionId, manifest, method, params)
+                    }
                 }
                 host.reply(requestId, result?.toString() ?: "null", null)
             } catch (e: ApiException) {
@@ -516,14 +542,76 @@ class ExtensionRuntime(
             throw ApiException("permission_missing", "This extension does not declare the '$permission' permission")
         }
         if (permission !in entry.grantedPermissions) {
+            throw ApiException(
+                "permission_denied",
+                "Permission '$permission' is not granted. Call permissions.request('$permission') before this synchronous API.",
+            )
+        }
+    }
+
+    private suspend fun ensurePermission(
+        extensionId: String,
+        manifest: ExtensionManifest,
+        method: String,
+    ) {
+        val permission = PERMISSIONS[method] ?: return
+        if (permission !in manifest.permissions) {
+            throw ApiException("permission_missing", "This extension does not declare the '$permission' permission")
+        }
+        val entry = store.get(extensionId)
+            ?: throw ApiException("unknown_extension", "Extension is not installed")
+        if (permission in entry.grantedPermissions) return
+        if (!requestPermission(extensionId, manifest, permission)) {
             throw ApiException("permission_denied", "Permission '$permission' was not granted")
         }
+    }
+
+    private suspend fun requestPermission(
+        extensionId: String,
+        manifest: ExtensionManifest,
+        permission: String,
+    ): Boolean {
+        if (permission !in manifest.permissions) {
+            throw ApiException("permission_missing", "This extension does not declare the '$permission' permission")
+        }
+        val entry = store.get(extensionId)
+            ?: throw ApiException("unknown_extension", "Extension is not installed")
+        if (permission in entry.grantedPermissions) return true
+
+        val spec = Permissions.byId[permission]
+        val granted = ui.requestPermission(
+            ExtensionPermissionRequest(
+                id = messageSequence.getAndIncrement(),
+                extensionId = extensionId,
+                extensionName = manifest.name,
+                permission = permission,
+                label = spec?.label ?: permission,
+                description = spec?.description.orEmpty(),
+            ),
+        )
+        if (!granted) return false
+        val updated = store.grant(extensionId, listOf(permission))
+            ?: throw ApiException("unknown_extension", "Extension was removed while permission was being requested")
+        host?.emit(
+            "permissions.didChange",
+            JSONObject().put("permission", permission).put("granted", true).toString(),
+        )
+        return permission in updated.grantedPermissions
     }
 
     private fun allowed(extensionId: String, permission: String): Boolean {
         val manifest = manifests[extensionId] ?: return false
         val entry = store.get(extensionId) ?: return false
         return permission in manifest.permissions && permission in entry.grantedPermissions
+    }
+
+    fun hasExtensionPermission(extensionId: String, permission: String): Boolean =
+        allowed(extensionId, permission)
+
+    suspend fun requestExtensionPermission(extensionId: String, permission: String): Boolean {
+        val manifest = manifests[extensionId]
+            ?: throw ApiException("unknown_extension", "Extension is not loaded")
+        return requestPermission(extensionId, manifest, permission)
     }
 
     // ---------------------------------------------------------------- dispatcher
@@ -606,7 +694,6 @@ class ExtensionRuntime(
             "window.createOutputChannel" -> {
                 val id = "$extensionId/${p.optString("id")}"
                 ui.outputChannels.putIfAbsent(id, ExtensionOutputChannel(id, extensionId, p.optString("name", "Output")))
-                ui.activeOutputId = id
                 ui.outputRevision++
                 JSONObject().put("id", id)
             }
@@ -680,6 +767,7 @@ class ExtensionRuntime(
                 if (!file.isFile) throw ApiException("io", "Path is not a file")
                 file.inputStream().use(::readBase64)
             }
+            "fs.stat" -> statOf(File(pathOf(p, extensionId, write = false)))
             "fs.writeFile" -> {
                 val file = File(pathOf(p, extensionId, write = true))
                 ensureInsideWorkspace(file.path, extensionId)
@@ -1222,11 +1310,12 @@ class ExtensionRuntime(
         commandWaiters[requestId] = waiter
         host?.dispatchCommand(owner, id, (args ?: JSONArray()).toString(), requestId)
         return withContext(kotlinx.coroutines.Dispatchers.Default) {
-            runCatching { kotlinx.coroutines.withTimeout(15_000) { waiter.await() } }
-                .getOrElse {
-                    commandWaiters.remove(requestId)
-                    throw ApiException("command_timeout", "Command '$id' did not answer")
-                }
+            try {
+                kotlinx.coroutines.withTimeout(15_000) { waiter.await() }
+            } catch (error: kotlinx.coroutines.TimeoutCancellationException) {
+                commandWaiters.remove(requestId, waiter)
+                throw ApiException("command_timeout", "Command '$id' did not answer")
+            }
         }
     }
 
@@ -1585,12 +1674,15 @@ class ExtensionRuntime(
     private fun clipboard(): ClipboardManager =
         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
-    private fun showAndroidNotification(extensionId: String, p: JSONObject) {
+    private suspend fun showAndroidNotification(extensionId: String, p: JSONObject) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
-            return
+            val granted = ui.requestAndroidPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+            if (!granted) {
+                throw ApiException("permission_denied", "Android notification permission was not granted")
+            }
         }
         val id = p.optInt("id", extensionId.hashCode())
         val notification = NotificationCompat.Builder(context, "gratux_extensions")
@@ -1600,7 +1692,11 @@ class ExtensionRuntime(
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
+        try {
+            NotificationManagerCompat.from(context).notify(id, notification)
+        } catch (error: SecurityException) {
+            throw ApiException("permission_denied", "Android notification permission is unavailable: ${error.message}")
+        }
     }
 
     // ------------------------------------------------------------------- logs
@@ -1692,6 +1788,7 @@ class ExtensionRuntime(
             "workspace.findFiles",
             "fs.readFile",
             "fs.readFileBytes",
+            "fs.stat",
             "fs.writeFile",
             "fs.readDirectory",
             "fs.createDirectory",

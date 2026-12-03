@@ -1,7 +1,12 @@
 package com.gratux.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.webkit.WebView
 import java.lang.ref.WeakReference
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Holds a reference to the CodeMirror WebView so the native side can drive the editor:
@@ -31,9 +36,56 @@ object EditorBridge {
         runCatching { view.evaluateJavascript(js, null) }
     }
 
-    fun undo() = run("gxKey('z', false)")
+    fun undo() = run("gxKey('z', true, false, false)")
 
-    fun redo() = run("gxKey('y', false)")
+    fun redo() = run("gxKey('y', true, false, false)")
+
+    fun dispatchKey(key: String, ctrl: Boolean = false, alt: Boolean = false, shift: Boolean = false) {
+        run(
+            "gxKey(${JSONObject.quote(key)}, ${ctrl}, ${alt}, ${shift})",
+        )
+    }
+
+    fun insertText(text: String) {
+        run("GxEditor.insertText(${JSONObject.quote(text)})")
+    }
+
+    fun selectAll() {
+        run("GxEditor.selectAll()")
+    }
+
+    fun copySelection() {
+        selectedText { text ->
+            if (text.isNotEmpty()) clipboard()?.setPrimaryClip(ClipData.newPlainText("editor", text))
+        }
+    }
+
+    fun cutSelection() {
+        selectedText { text ->
+            if (text.isNotEmpty()) {
+                clipboard()?.setPrimaryClip(ClipData.newPlainText("editor", text))
+                run("GxEditor.insertText('')")
+            }
+        }
+    }
+
+    fun pasteClipboard() {
+        val view = webView?.get() ?: return
+        val manager = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        val text = manager.primaryClip?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)?.coerceToText(view.context)?.toString() ?: return
+        insertText(text)
+    }
+
+    private fun selectedText(onText: (String) -> Unit) {
+        evalWithResult("GxEditor.getSelectionText()") { result ->
+            val text = runCatching { JSONArray("[$result]").getString(0) }.getOrNull()
+            if (text != null) onText(text)
+        }
+    }
+
+    private fun clipboard(): ClipboardManager? =
+        webView?.get()?.context?.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
 
     /** Runs arbitrary JS in the editor page (used by the extension runtime). */
     fun eval(js: String) = run(js)

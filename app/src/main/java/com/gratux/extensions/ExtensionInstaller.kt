@@ -37,8 +37,8 @@ class ExtensionInstaller(
      *
      * @param expectedHash optional "sha256:..." from the registry; when present it
      *   must match the bytes, otherwise the package is rejected.
-     * @param grantedPermissions permissions the user accepted in the install dialog.
-     *   Defaults to all declared permissions.
+     * @param grantedPermissions permissions already approved by the user. When omitted,
+     *   only low-risk declared permissions are granted; sensitive ones are requested on use.
      */
     fun installZip(
         input: InputStream,
@@ -125,7 +125,6 @@ class ExtensionInstaller(
 
     suspend fun installFromRegistry(provider: ExtensionRegistryProvider, entry: RegistryExtension): Result {
         val release = entry.latest ?: throw InstallException("${entry.name} has no release")
-        val declared = entry.permissions.toSet()
         val verified = entry.verified
         return withContext(Dispatchers.IO) {
             val stream = try {
@@ -139,7 +138,6 @@ class ExtensionInstaller(
                     expectedHash = release.hash.ifBlank { null },
                     source = "${provider.id}:${release.location}",
                     verified = verified,
-                    grantedPermissions = declared,
                 )
             } finally {
                 runCatching { stream.close() }
@@ -216,7 +214,7 @@ class ExtensionInstaller(
 
         val now = System.currentTimeMillis()
         val allowed = manifest.permissions.toSet()
-        val granted = (grantedPermissions ?: allowed).filter { it in allowed }.toSet() +
+        val granted = (grantedPermissions ?: Permissions.initialGrants(allowed)).filter { it in allowed }.toSet() +
             // Keep previously granted permissions that are still declared.
             (previous?.grantedPermissions?.filter { it in allowed }?.toSet() ?: emptySet())
         val installed = InstalledExtension(

@@ -43,11 +43,12 @@
   // Bridge for the Android side (hardware keyboard / command palette).
   // Dispatching a real keydown on CodeMirror's content lets its own keymap run the
   // command (undo, redo, ...), so we never have to reimplement editor behaviour here.
-  window.gxKey = function (key, shift) {
+  window.gxKey = function (key, ctrl, alt, shift) {
     var target = document.querySelector("#editor .cm-content") || document.body;
     var event = new KeyboardEvent("keydown", {
       key: key,
-      ctrlKey: true,
+      ctrlKey: !!ctrl,
+      altKey: !!alt,
       shiftKey: !!shift,
       bubbles: true,
       cancelable: true
@@ -61,7 +62,7 @@
   document.addEventListener("beforeinput", function (event) {
     if (event.inputType === "historyUndo" || event.inputType === "historyRedo") {
       event.preventDefault();
-      window.gxKey(event.inputType === "historyUndo" ? "z" : "y", false);
+      window.gxKey(event.inputType === "historyUndo" ? "z" : "y", true, false, false);
     }
   }, true);
 </script>

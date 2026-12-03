@@ -47,7 +47,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gratux.linux.ExtensionManager
 import com.gratux.extensions.ExtensionInstaller
 import com.gratux.extensions.ExtensionManifest
 import com.gratux.extensions.ExtensionPaths
@@ -70,9 +69,8 @@ private val TEXT = Color(0xFFD4D4D4)
 private val MUTED = Color(0xFF9A9A9A)
 
 /**
- * The Extensions page: browse the bundled registry, install/update/uninstall,
- * enable/disable, inspect versions and permissions. Legacy (manifest.json)
- * extensions are listed at the bottom so nothing that worked before is hidden.
+ * The Extensions page: browse the registry, install/update/uninstall,
+ * enable/disable, and inspect versions and permissions.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,7 +80,6 @@ fun ExtensionsScreen(
     store: ExtensionStore,
     paths: ExtensionPaths,
     runtime: ExtensionRuntime,
-    legacy: ExtensionManager?,
     onClose: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -97,13 +94,10 @@ fun ExtensionsScreen(
     var progress by remember { mutableStateOf(0f) }
     var details by remember { mutableStateOf<String?>(null) }
     var confirmInstall by remember { mutableStateOf<RegistryExtension?>(null) }
-    var grantDanger by remember { mutableStateOf(false) }
     var installed by remember { mutableStateOf(store.all()) }
-    var legacyList by remember { mutableStateOf(legacy?.list() ?: emptyList()) }
 
     fun refresh() {
         installed = store.all()
-        legacyList = legacy?.list() ?: emptyList()
         runtime.ui.extensionsRevision++
     }
 
@@ -236,7 +230,7 @@ fun ExtensionsScreen(
                             record = record,
                             expanded = expanded,
                             onToggleDetails = { details = if (expanded) null else entry.id },
-                            onInstall = { confirmInstall = entry; grantDanger = false },
+                            onInstall = { confirmInstall = entry },
                             onUninstall = {
                                 scope.launch {
                                     busy = "Uninstalling ${entry.name}…"
@@ -303,48 +297,11 @@ fun ExtensionsScreen(
                         },
                     )
                 }
-                if (legacyList.isNotEmpty()) {
-                    item {
-                        Text(
-                            "Legacy extensions (manifest.json)",
-                            color = MUTED,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(start = 12.dp, top = 14.dp, bottom = 4.dp),
-                        )
-                    }
-                    items(legacyList, key = { "legacy:${it.id}" }) { manifest ->
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(manifest.name, color = TEXT, fontSize = 13.sp)
-                                    Text("v${manifest.version} · ${manifest.path.name}", color = MUTED, fontSize = 10.sp)
-                                }
-                                Switch(
-                                    checked = manifest.enabled,
-                                    onCheckedChange = { enabled ->
-                                        legacy?.setEnabled(manifest.id, enabled)
-                                        refresh()
-                                    },
-                                )
-                                IconButton(onClick = {
-                                    legacy?.delete(manifest.id)
-                                    refresh()
-                                }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = Color(0xFFF48771))
-                                }
-                            }
-                            if (manifest.description.isNotBlank()) {
-                                Text(manifest.description, color = MUTED, fontSize = 10.sp)
-                            }
-                        }
-                    }
-                }
             }
         }
     }
 
     confirmInstall?.let { entry ->
-        val dangerous = entry.permissions.filter { Permissions.dangerOf(it) }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmInstall = null },
             title = { Text("Install ${entry.name}?") },
@@ -369,22 +326,16 @@ fun ExtensionsScreen(
                             )
                         }
                     }
-                    if (dangerous.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.Checkbox(checked = grantDanger, onCheckedChange = { grantDanger = it })
-                            Text(
-                                "I understand this extension can run commands, edit files or reach the network.",
-                                fontSize = 10.sp,
-                            )
-                        }
-                    }
+                    Text(
+                        "Sensitive permissions are requested only when the extension first uses them.",
+                        fontSize = 10.sp,
+                        color = MUTED,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
             },
             confirmButton = {
-                TextButton(
-                    enabled = dangerous.isEmpty() || grantDanger,
-                    onClick = {
+                TextButton(onClick = {
                         val target = entry
                         confirmInstall = null
                         scope.launch {
@@ -401,8 +352,7 @@ fun ExtensionsScreen(
                             )
                             refresh()
                         }
-                    },
-                ) { Text("Install") }
+                    }) { Text("Install") }
             },
             dismissButton = { TextButton(onClick = { confirmInstall = null }) { Text("Cancel") } },
         )
@@ -544,6 +494,22 @@ private fun InstalledRow(
                     TextButton(onClick = { onRevoke(permission) }) {
                         Text("Revoke", fontSize = 10.sp, color = Color(0xFFF48771))
                     }
+                }
+            }
+            val notGranted = manifest?.permissions.orEmpty().filterNot { it in record.grantedPermissions }
+            if (notGranted.isNotEmpty()) {
+                Text(
+                    "Requested on first use",
+                    color = MUTED,
+                    fontSize = 10.sp,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                notGranted.sorted().forEach { permission ->
+                    Text(
+                        "• ${Permissions.label(permission)}",
+                        color = Color(0xFFDCDCAA),
+                        fontSize = 10.sp,
+                    )
                 }
             }
         }

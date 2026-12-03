@@ -99,8 +99,8 @@ app/src/main/java/com/gratux/
   ai/       AiChat (chat + agent loop), AiClient (OpenAI/Anthropic/Gemini styles),
             AiProviders, AiSettings, AiCompletion (inline autocomplete)
   ui/       MainScreen, SetupScreen, EditorPanel, FileExplorerPanel, GitPanel, TerminalPanel,
-            TermuxTerminalPanel, CommandPalette, PackageManagerScreen, ExtensionManagerScreen,
-            ExtensionsScreen, ExtensionContributionsUi, LanguageServersScreen, AiScreens,
+            TermuxTerminalPanel, CommandPalette, PackageManagerScreen, ExtensionsScreen,
+            ExtensionContributionsUi, LanguageServersScreen, AiScreens,
             CodeMirrorEditor, AnsiText, IdeShortcuts, Theme
 ```
 

@@ -18,11 +18,9 @@ import android.widget.FrameLayout
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -48,11 +46,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.gratux.extensions.ExtensionMessage
 import com.gratux.extensions.ExtensionProgress
+import com.gratux.extensions.ExtensionPermissionRequest
 import com.gratux.extensions.ExtensionQuickPick
 import com.gratux.extensions.ExtensionRuntime
 import com.gratux.extensions.ExtensionStatusItem
 import com.gratux.extensions.ExtensionUiState
 import com.gratux.extensions.WorkspaceFileServer
+import com.gratux.extensions.Permissions
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
@@ -85,6 +85,9 @@ fun ExtensionStatusBarRow(ui: ExtensionUiState, onCommand: (String) -> Unit) {
 /** Message boxes, quick picks, input boxes and progress notifications. */
 @Composable
 fun ExtensionDialogHost(ui: ExtensionUiState, runtime: ExtensionRuntime) {
+    ui.permissionRequests.firstOrNull()?.let { request ->
+        ExtensionPermissionDialog(ui, request)
+    }
     ui.messages.firstOrNull()?.let { message ->
         MessageDialog(ui, message)
     }
@@ -97,6 +100,34 @@ fun ExtensionDialogHost(ui: ExtensionUiState, runtime: ExtensionRuntime) {
     ui.progress.values.firstOrNull()?.let { progress ->
         ProgressCard(ui, runtime, progress)
     }
+}
+
+@Composable
+private fun ExtensionPermissionDialog(ui: ExtensionUiState, request: ExtensionPermissionRequest) {
+    AlertDialog(
+        onDismissRequest = { ui.answerPermission(request.id, false) },
+        title = { Text("${request.extensionName} needs access", fontSize = 14.sp) },
+        text = {
+            Column {
+                Text(request.label, fontSize = 12.sp)
+                if (request.description.isNotBlank()) {
+                    Text(request.description, fontSize = 11.sp, color = Color(0xFF9A9A9A))
+                }
+                Text(
+                    "This permission will be remembered for this extension. You can revoke it in Extensions.",
+                    fontSize = 10.sp,
+                    color = Color(0xFF858585),
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { ui.answerPermission(request.id, true) }) { Text("Allow") }
+        },
+        dismissButton = {
+            TextButton(onClick = { ui.answerPermission(request.id, false) }) { Text("Not now") }
+        },
+    )
 }
 
 @Composable
@@ -380,40 +411,15 @@ fun ExtensionViewPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(view.title, color = Color(0xFFD4D4D4), fontSize = 11.sp, modifier = Modifier.weight(1f))
-            Text(
-                "v${com.gratux.BuildConfig.VERSION_NAME}",
-                color = Color(0xFF858585),
-                fontSize = 9.sp,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
             androidx.compose.material3.IconButton(
-                onClick = { webView?.goBack() },
-                enabled = webView?.canGoBack() == true,
+                onClick = { runtime.closeView(view.viewId) },
             ) {
                 androidx.compose.material3.Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back in view",
+                    contentDescription = "Close extension view",
                     tint = Color(0xFFD4D4D4),
                 )
             }
-            androidx.compose.material3.IconButton(
-                onClick = { webView?.goForward() },
-                enabled = webView?.canGoForward() == true,
-            ) {
-                androidx.compose.material3.Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Forward in view",
-                    tint = Color(0xFFD4D4D4),
-                )
-            }
-            androidx.compose.material3.IconButton(onClick = { webView?.reload() }) {
-                androidx.compose.material3.Icon(
-                    Icons.Filled.Refresh,
-                    contentDescription = "Reload view",
-                    tint = Color(0xFFD4D4D4),
-                )
-            }
-            TextButton(onClick = { runtime.closeView(view.viewId) }) { Text("Close", fontSize = 10.sp) }
         }
         AndroidView(
             factory = { context ->

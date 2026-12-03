@@ -97,6 +97,7 @@ fun TermuxTerminalPanel(
     // Sticky modifier keys driven by the extra-keys row.
     val ctrlActive = remember { mutableStateOf(false) }
     val altActive = remember { mutableStateOf(false) }
+    val shiftActive = remember { mutableStateOf(false) }
 
     // Connect the visible session to this view: repaint requests and clipboard access.
     DisposableEffect(session) {
@@ -146,7 +147,7 @@ fun TermuxTerminalPanel(
             override fun onLongPress(event: MotionEvent): Boolean = false
             override fun readControlKey(): Boolean = ctrlActive.value
             override fun readAltKey(): Boolean = altActive.value
-            override fun readShiftKey(): Boolean = false
+            override fun readShiftKey(): Boolean = shiftActive.value
             override fun readFnKey(): Boolean = false
             override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean {
                 // Ctrl/Alt from the extra-keys row apply to a single key press.
@@ -311,9 +312,15 @@ fun TermuxTerminalPanel(
         ExtraKeysRow(
             ctrlActive = ctrlActive.value,
             altActive = altActive.value,
+            shiftActive = shiftActive.value,
             onToggleCtrl = { ctrlActive.value = !ctrlActive.value },
             onToggleAlt = { altActive.value = !altActive.value },
-            onSend = { session.write(it) },
+            onToggleShift = { shiftActive.value = !shiftActive.value },
+            onSend = {
+                if (!IdeShortcuts.dispatchEditorExtraKey(it, ctrlActive.value, altActive.value, shiftActive.value)) {
+                    session.write(it)
+                }
+            },
         )
     }
 }
@@ -399,8 +406,10 @@ private fun HeaderButton(onClick: () -> Unit, width: Dp = 28.dp, content: @Compo
 private fun ExtraKeysRow(
     ctrlActive: Boolean,
     altActive: Boolean,
+    shiftActive: Boolean,
     onToggleCtrl: () -> Unit,
     onToggleAlt: () -> Unit,
+    onToggleShift: () -> Unit,
     onSend: (String) -> Unit,
 ) {
     Row(
@@ -421,6 +430,7 @@ private fun ExtraKeysRow(
         ExtraKey("↓") { onSend("$ESC[B") }
         ExtraKey("↑") { onSend("$ESC[A") }
         ExtraKey("→") { onSend("$ESC[C") }
+        ExtraKey("SHIFT", active = shiftActive) { onToggleShift() }
         ExtraKey("HOME") { onSend("$ESC[H") }
         ExtraKey("END") { onSend("$ESC[F") }
         ExtraKey("PGUP") { onSend("$ESC[5~") }

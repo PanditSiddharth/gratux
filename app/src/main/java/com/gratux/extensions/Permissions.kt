@@ -5,9 +5,8 @@ package com.gratux.extensions
  *
  * An extension *declares* permissions in `gratux.json`. Whether they are
  * *granted* is stored separately (see [InstalledExtension.grantedPermissions]):
- * the installer grants the declared set after the user confirms the install
- * dialog, and the Extensions page can revoke individual permissions later.
- * Every privileged runtime call checks the granted set, not the manifest.
+ * low-risk permissions are granted at install, sensitive permissions are
+ * requested by the runtime when the extension first uses the related API.
  */
 object Permissions {
     // Editor
@@ -61,10 +60,10 @@ object Permissions {
         Spec(EDITOR_DECORATIONS, "Decorate the editor", "Paint line highlights and diagnostics.", false),
         Spec(TERMINAL_EXECUTE, "Run terminal commands", "Create terminals, send input and execute shell commands.", true),
         Spec(TERMINAL_READ, "Read terminal output", "Read the visible terminal transcript.", true),
-        Spec(FILESYSTEM_READ, "Read files", "Read files inside the workspace and the Gratux home.", false),
+        Spec(FILESYSTEM_READ, "Read files", "Read files inside the workspace and the Gratux home.", true),
         Spec(FILESYSTEM_WRITE, "Write files", "Create, modify, rename and delete files in the workspace.", true),
         Spec(FILESYSTEM_UNRESTRICTED, "Unrestricted filesystem", "Access paths outside the workspace and the Gratux home.", true),
-        Spec(WORKSPACE_READ, "Read workspace information", "Workspace root, folders and file listings.", false),
+        Spec(WORKSPACE_READ, "Read workspace information", "Workspace root, folders and file listings.", true),
         Spec(WORKSPACE_WRITE, "Change the workspace", "Switch workspace roots, save files and watch folders.", true),
         Spec(NETWORK_REQUEST, "Network requests", "Perform HTTP requests from the extension.", true),
         Spec(NETWORK_WEBSOCKET, "WebSocket connections", "Open WebSocket connections.", true),
@@ -92,4 +91,7 @@ object Permissions {
     fun label(id: String): String = byId[id]?.label ?: id
 
     fun dangerOf(id: String): Boolean = byId[id]?.dangerous ?: true
+
+    fun initialGrants(declared: Collection<String>): Set<String> =
+        declared.filterNot(::dangerOf).toSet()
 }

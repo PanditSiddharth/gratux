@@ -33,10 +33,8 @@ object IdeShortcuts {
     }
 
     /**
-     * Undo/redo for the focused editor (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z). Handled here rather
-     * than by the WebView because Android's Chromium sometimes runs its own contenteditable
-     * undo before the page's keymap sees the key, which desyncs CodeMirror's document.
-     * Returns false when the editor is not focused, so the terminal keeps the keys.
+     * Edit shortcuts belong to the editor only while it has focus; otherwise Ctrl+C and
+     * Ctrl+Z retain their shell meanings (interrupt and suspend).
      */
     fun dispatchEditorEdit(event: KeyEvent): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN || !event.isCtrlPressed) return false
@@ -45,8 +43,36 @@ object IdeShortcuts {
             KeyEvent.KEYCODE_Z ->
                 if (event.isShiftPressed) redo() else undo()
             KeyEvent.KEYCODE_Y -> redo()
+            KeyEvent.KEYCODE_C -> { EditorBridge.copySelection(); true }
+            KeyEvent.KEYCODE_X -> { EditorBridge.cutSelection(); true }
+            KeyEvent.KEYCODE_V -> { EditorBridge.pasteClipboard(); true }
+            KeyEvent.KEYCODE_A -> { EditorBridge.selectAll(); true }
             else -> false
         }
+    }
+
+    fun dispatchEditorExtraKey(sequence: String, ctrl: Boolean, alt: Boolean, shift: Boolean): Boolean {
+        if (!editorFocused) return false
+        when (sequence) {
+            "\u0003" -> EditorBridge.copySelection()
+            "\u0004" -> EditorBridge.dispatchKey("d", ctrl = true, alt = alt, shift = shift)
+            "\u001b[A" -> EditorBridge.dispatchKey("ArrowUp", ctrl, alt, shift)
+            "\u001b[B" -> EditorBridge.dispatchKey("ArrowDown", ctrl, alt, shift)
+            "\u001b[C" -> EditorBridge.dispatchKey("ArrowRight", ctrl, alt, shift)
+            "\u001b[D" -> EditorBridge.dispatchKey("ArrowLeft", ctrl, alt, shift)
+            "\u001b[H" -> EditorBridge.dispatchKey("Home", ctrl, alt, shift)
+            "\u001b[F" -> EditorBridge.dispatchKey("End", ctrl, alt, shift)
+            "\u001b[5~" -> EditorBridge.dispatchKey("PageUp", ctrl, alt, shift)
+            "\u001b[6~" -> EditorBridge.dispatchKey("PageDown", ctrl, alt, shift)
+            "\u001b" -> EditorBridge.dispatchKey("Escape", ctrl, alt, shift)
+            "\t" -> EditorBridge.dispatchKey("Tab", ctrl, alt, shift)
+            else -> if (ctrl || alt) {
+                EditorBridge.dispatchKey(sequence, ctrl, alt, shift)
+            } else {
+                EditorBridge.insertText(sequence)
+            }
+        }
+        return true
     }
 
     fun undo(): Boolean {

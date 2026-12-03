@@ -22,117 +22,15 @@ data class ServerStatus(val spec: LanguageServerSpec, val installed: Boolean, va
 /** Manages one LSP process per language and exposes completions to the editor. */
 class LspManager(private val env: TermuxEnv) {
 
-    private val builtinSpecs = listOf(
-        LanguageServerSpec(
-            id = "typescript",
-            label = "TypeScript / JavaScript",
-            languages = setOf("js", "jsx", "ts", "tsx", "mjs", "cjs"),
-            languageId = "typescript",
-            executable = "typescript-language-server",
-            installCommand = "npm install -g typescript@5 typescript-language-server",
-            description = "npm: typescript typescript-language-server",
-        ),
-        LanguageServerSpec(
-            id = "pyright",
-            label = "Python (Pyright)",
-            languages = setOf("py", "pyw"),
-            languageId = "python",
-            executable = "pyright-langserver",
-            installCommand = "npm install -g pyright",
-            description = "npm: pyright",
-        ),
-        LanguageServerSpec(
-            id = "html",
-            label = "HTML",
-            languages = setOf("html", "htm", "xml"),
-            languageId = "html",
-            executable = "vscode-html-language-server",
-            installCommand = "npm install -g vscode-langservers-extracted",
-            description = "npm: vscode-langservers-extracted",
-        ),
-        LanguageServerSpec(
-            id = "css",
-            label = "CSS / SCSS",
-            languages = setOf("css", "scss", "less"),
-            languageId = "css",
-            executable = "vscode-css-language-server",
-            installCommand = "npm install -g vscode-langservers-extracted",
-            description = "npm: vscode-langservers-extracted",
-        ),
-        LanguageServerSpec(
-            id = "json",
-            label = "JSON",
-            languages = setOf("json"),
-            languageId = "json",
-            executable = "vscode-json-language-server",
-            installCommand = "npm install -g vscode-langservers-extracted",
-            description = "npm: vscode-langservers-extracted",
-        ),
-        LanguageServerSpec(
-            id = "clangd",
-            label = "C / C++ (clangd)",
-            languages = setOf("c", "cc", "cpp", "cxx", "h", "hpp"),
-            languageId = "cpp",
-            executable = "clangd",
-            args = listOf("--background-index=false", "--stdio"),
-            installCommand = "sid install clang",
-            description = "sid: clang (provides clangd)",
-        ),
-        LanguageServerSpec(
-            id = "shell",
-            label = "Shell (bash-language-server)",
-            languages = setOf("sh", "bash", "zsh"),
-            languageId = "shellscript",
-            executable = "bash-language-server",
-            installCommand = "npm install -g bash-language-server",
-            description = "npm: bash-language-server",
-        ),
-        LanguageServerSpec(
-            id = "yaml",
-            label = "YAML",
-            languages = setOf("yaml", "yml"),
-            languageId = "yaml",
-            executable = "yaml-language-server",
-            installCommand = "npm install -g yaml-language-server",
-            description = "npm: yaml-language-server",
-        ),
-        LanguageServerSpec(
-            id = "go",
-            label = "Go (gopls)",
-            languages = setOf("go"),
-            languageId = "go",
-            executable = "gopls",
-            installCommand = "sid install gopls",
-            description = "sid: gopls",
-        ),
-        LanguageServerSpec(
-            id = "rust",
-            label = "Rust (rust-analyzer)",
-            languages = setOf("rs"),
-            languageId = "rust",
-            executable = "rust-analyzer",
-            installCommand = "sid install rust-analyzer",
-            description = "sid: rust-analyzer",
-        ),
-        LanguageServerSpec(
-            id = "lua",
-            label = "Lua",
-            languages = setOf("lua"),
-            languageId = "lua",
-            executable = "lua-language-server",
-            installCommand = "sid install lua-language-server",
-            description = "sid: lua-language-server",
-        ),
-    )
-
     private val clients = ConcurrentHashMap<String, LspClient>()
     private val extensionSpecs = java.util.concurrent.ConcurrentHashMap<String, LanguageServerSpec>()
     private val extensionOwners = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val languageAliases = java.util.concurrent.ConcurrentHashMap<String, MutableSet<String>>()
+    @Volatile private var extensionPermissionChecker: (String) -> Boolean = { true }
 
-    /** Built-in servers plus every server registered by an extension. */
+    /** Every server is contributed by an installed extension package. */
     val specs: List<LanguageServerSpec>
-        get() = builtinSpecs + extensionSpecs.values.toList()
+        get() = extensionSpecs.values.toList()
 
     fun specFor(lang: String): LanguageServerSpec? {
         val l = lang.lowercase().trim()
@@ -149,12 +47,24 @@ class LspManager(private val env: TermuxEnv) {
         extensionOwners[spec.id] = extensionId
     }
 
+    fun setExtensionPermissionChecker(checker: (String) -> Boolean) {
+        extensionPermissionChecker = checker
+    }
+
+    fun ownerOfServer(id: String): String? = extensionOwners[id]
+
+    fun isServerAuthorized(id: String): Boolean =
+        extensionOwners[id]?.let(extensionPermissionChecker) ?: true
+
     fun unregisterExtensionServer(id: String) {
         extensionSpecs.remove(id)
         extensionOwners.remove(id)
         clients.remove(id)?.let { runCatching { it.close() } }
     }
 
+    fun unregisterExtensionServers(extensionId: String) {
+        extensionOwners.filterValues { it == extensionId }.keys.toList().forEach(::unregisterExtensionServer)
+    }
     /** Maps a language id contributed by an extension to file extensions. */
     fun registerLanguageAlias(id: String, extensions: org.json.JSONArray?) {
         if (id.isBlank() || extensions == null) return
@@ -190,6 +100,7 @@ class LspManager(private val env: TermuxEnv) {
 
     fun startServerById(id: String): Boolean {
         val spec = spec(id) ?: return false
+        if (!isServerAuthorized(id)) return false
         if (!isInstalled(spec)) return false
         clients.computeIfAbsent(spec.id) { LspClient(spec, env, env.workspace.apply { mkdirs() }) }
         return true
@@ -209,6 +120,7 @@ class LspManager(private val env: TermuxEnv) {
 
     fun complete(lang: String, uri: String, text: String, line: Int, character: Int): List<LspCompletion> {
         val spec = specFor(lang) ?: return emptyList()
+        if (!isServerAuthorized(spec.id)) return emptyList()
         if (!isInstalled(spec)) return emptyList()
         val client = try {
             clients.computeIfAbsent(spec.id) {

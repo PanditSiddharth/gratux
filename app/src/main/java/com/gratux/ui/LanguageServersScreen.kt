@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.sp
 import com.gratux.editor.LanguageExtensions
 import com.gratux.editor.LspManager
 import com.gratux.editor.LanguageServerSpec
+import com.gratux.extensions.ExtensionRuntime
+import com.gratux.extensions.Permissions
 import com.gratux.linux.TermuxEnv
 import kotlinx.coroutines.launch
 
@@ -27,6 +29,7 @@ fun LanguageServersScreen(
     env: TermuxEnv,
     manager: LspManager,
     languageExtensions: LanguageExtensions,
+    runtime: ExtensionRuntime,
     initialInstall: String? = null,
     onClose: () -> Unit,
 ) {
@@ -41,10 +44,28 @@ fun LanguageServersScreen(
         installing = serverId
         log = ""
         scope.launch {
-            languageExtensions.setup(serverId) { line -> log += line }
-            log += "[done]\n"
-            installing = null
-            reload()
+            try {
+                val owner = manager.ownerOfServer(serverId)
+                if (owner != null && !runtime.hasExtensionPermission(owner, Permissions.LSP_REGISTER)) {
+                    if (!runtime.requestExtensionPermission(owner, Permissions.LSP_REGISTER)) {
+                        log = "Permission was not granted; ${manager.spec(serverId)?.label ?: serverId} was not started.\n"
+                        return@launch
+                    }
+                    val spec = manager.spec(serverId)
+                    if (spec != null && manager.isInstalled(spec)) {
+                        log = "Permission granted. ${spec.label} is ready for matching files.\n"
+                        reload()
+                        return@launch
+                    }
+                }
+                languageExtensions.setup(serverId) { line -> log += line }
+                log += "[done]\n"
+                reload()
+            } catch (error: Exception) {
+                log += "Setup failed: ${error.message}\n"
+            } finally {
+                installing = null
+            }
         }
     }
 
@@ -69,10 +90,13 @@ fun LanguageServersScreen(
 
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             items(statuses, key = { it.spec.id }) { status ->
+                val owner = manager.ownerOfServer(status.spec.id)
+                val authorized = owner == null || runtime.hasExtensionPermission(owner, Permissions.LSP_REGISTER)
                 ServerRow(
                     spec = status.spec,
                     installed = status.installed,
                     running = status.running,
+                    authorized = authorized,
                     busy = installing == status.spec.id,
                     onInstall = { runSetup(status.spec.id) },
                 )
@@ -101,7 +125,7 @@ fun LanguageServersScreen(
         }
 
         Text(
-            "Language extensions install and configure these servers. They start automatically for matching files — open one and type to see real suggestions.",
+            "Language extensions are small integrations. Server binaries are separate downloads; install them with each row's Install button. Only installed servers run for matching files.",
             color = Color(0xFF6A6A6A), fontSize = 10.sp, modifier = Modifier.padding(8.dp),
         )
     }
@@ -112,6 +136,7 @@ private fun ServerRow(
     spec: LanguageServerSpec,
     installed: Boolean,
     running: Boolean,
+    authorized: Boolean,
     busy: Boolean,
     onInstall: () -> Unit,
 ) {
@@ -121,22 +146,33 @@ private fun ServerRow(
             Spacer(Modifier.weight(1f))
             val status = when {
                 running -> "running"
+                !authorized -> "permission needed"
                 installed -> "installed"
                 else -> "not installed"
             }
             val color = when {
                 running -> Color(0xFF4CAF50)
+                !authorized -> Color(0xFFDCDCAA)
                 installed -> Color(0xFF9CDCFE)
                 else -> Color(0xFF858585)
             }
             Text(status, color = color, fontSize = 11.sp)
-            if (!installed) {
+            if (!installed || !authorized) {
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = onInstall,
                     enabled = !busy,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0E639C)),
-                ) { Text(if (busy) "Installing…" else "Install", fontSize = 11.sp) }
+                ) {
+                    Text(
+                        when {
+                            busy -> "Working…"
+                            !authorized -> "Enable"
+                            else -> "Install"
+                        },
+                        fontSize = 11.sp,
+                    )
+                }
             }
         }
         Text(

@@ -1,6 +1,7 @@
 package com.gratux.ui
 
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import android.content.Context
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Source
@@ -65,7 +67,9 @@ import com.gratux.extensions.FileOpeners
 import com.gratux.extensions.IdeCallbacks
 import com.gratux.extensions.LocalAssetRegistryProvider
 import com.gratux.extensions.PickedDocumentInfo
+import com.gratux.extensions.Permissions
 import com.gratux.extensions.RemoteRegistryProvider
+import com.gratux.extensions.Versions
 import com.gratux.extensions.WorkspaceFileServer
 import com.gratux.linux.BootstrapInstaller
 import com.gratux.linux.ExtensionManager
@@ -113,7 +117,7 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
     val shell = remember { Shell(env) }
     // Serves the workspace on 127.0.0.1 so the Run button can open HTML files in a browser.
     val staticServer = remember { StaticServer() }
-    val extensions = remember { ExtensionManager(env).also { it.sampleExtension() } }
+    val extensions = remember { ExtensionManager(env) }
     val lsp = remember { LspManager(env) }
     val languageExtensions = remember { LanguageExtensions(env, lsp, extensions) }
     val installer = remember { BootstrapInstaller(context, env) }
@@ -160,16 +164,28 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
     var showGit by remember { mutableStateOf(false) }
     var showCommandPalette by remember { mutableStateOf(false) }
     var showExtensions by remember { mutableStateOf(false) }
-    var showLegacyExtensions by remember { mutableStateOf(false) }
     var showLanguageServers by remember { mutableStateOf(false) }
     var showAi by remember { mutableStateOf(false) }
     var showAiSettings by remember { mutableStateOf(false) }
     var pendingLspSetup by remember { mutableStateOf<String?>(null) }
     var root by remember { mutableStateOf(workspace.root) }
     var showRootPicker by remember { mutableStateOf(false) }
-    val hasAllFiles = remember { mutableStateOf(Environment.isExternalStorageManager()) }
+    val hasAllFiles = remember {
+        mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager())
+    }
+    var pendingStorageRoot by remember { mutableStateOf<java.io.File?>(null) }
+    var showStorageAccessPrompt by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
     val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        hasAllFiles.value = Environment.isExternalStorageManager()
+        hasAllFiles.value =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+        if (hasAllFiles.value) {
+            pendingStorageRoot?.takeIf { it.isDirectory }?.let {
+                workspace.setRoot(it)
+                root = it
+            }
+        }
+        pendingStorageRoot = null
     }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -178,15 +194,18 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
             if (resolved != null) {
                 val dir = java.io.File(resolved)
                 if (dir.isDirectory) {
-                    workspace.setRoot(dir)
-                    root = dir
+                    if (!requiresAllFilesAccess(dir, context) || hasAllFiles.value) {
+                        workspace.setRoot(dir)
+                        root = dir
+                    } else {
+                        message = "Shared storage access is needed to restore this workspace. Choose the folder again when ready."
+                    }
                 }
             }
         }
     }
     var terminalHeight by remember { mutableFloatStateOf(uiPrefs.getFloat("terminal_height_dp", 300f)) }
     var terminalMaximized by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
 
     // Restore the previous session (folder, open file, panels, terminal height) so that a
     // killed process comes back exactly where the user left off instead of a blank editor.
@@ -239,6 +258,17 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
         }
         workspace.setRoot(dir)
         root = dir
+    }
+
+    fun openRoot(dir: java.io.File) {
+        if (requiresAllFilesAccess(dir, context) && !hasAllFiles.value) {
+            pendingStorageRoot = dir
+            showStorageAccessPrompt = true
+            showRootPicker = false
+            return
+        }
+        setRoot(dir)
+        showRootPicker = false
     }
 
     fun addTerminal() {
@@ -346,41 +376,40 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
         }
     }
 
-    fun runExtensionAction(action: String) {
-        if (action.startsWith("builtin:lsp:")) {
-            setupLanguageServer(action.removePrefix("builtin:lsp:"))
-            return
-        }
-        if (action.startsWith("builtin:ai:")) {
-            runAiAction(action.removePrefix("builtin:ai:"))
-            return
-        }
-        if (action.startsWith("builtin:")) {
-            message = when (action.removePrefix("builtin:")) {
-                "hello" -> "Hello from Gratux extension!"
-                else -> "Unknown builtin action: $action"
-            }
-        } else {
-            if (!showTerminal) showTerminal = true
-            terminal.execute(action)
-        }
-    }
-
     // ------------------------------------------------------- extension platform
     val extensionPaths = remember { ExtensionPaths(context) }
     val extensionStore = remember { ExtensionStore(extensionPaths) }
     val extensionStorage = remember { ExtensionStorage(extensionPaths, env) }
     val extensionInstaller = remember { ExtensionInstaller(context, extensionPaths, extensionStore) }
+    val languageRegistry = remember {
+        LocalAssetRegistryProvider(context, "language-extensions/registry.json")
+    }
     // Bundled registry + the online marketplace (gratux.studic.in). The marketplace
     // entries win on id clashes; offline, the bundled list and the last cached
     // marketplace response are still shown.
     val extensionRegistry = remember {
         CompositeRegistryProvider(
-            local = LocalAssetRegistryProvider(context),
+            local = CompositeRegistryProvider(
+                local = LocalAssetRegistryProvider(context),
+                remote = languageRegistry,
+            ),
             remote = RemoteRegistryProvider(cacheDir = java.io.File(context.cacheDir, "marketplace")),
         )
     }
     val extensionUi = remember { ExtensionUiState() }
+    var activeAndroidPermissionRequestId by remember { mutableStateOf<Long?>(null) }
+    val androidPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        activeAndroidPermissionRequestId?.let { extensionUi.answerAndroidPermission(it, granted) }
+        activeAndroidPermissionRequestId = null
+    }
+    LaunchedEffect(extensionUi.androidPermissionRequests.firstOrNull()?.id) {
+        extensionUi.androidPermissionRequests.firstOrNull()?.let {
+            activeAndroidPermissionRequestId = it.id
+            androidPermissionLauncher.launch(it.permission)
+        }
+    }
     // `contributes.fileOpeners`: which extension opens which file type when it is tapped in the
     // explorer, and the streaming routes for large workspace and picked files.
     val fileOpeners = remember { FileOpeners(extensionPaths, extensionStore) }
@@ -521,13 +550,6 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
         )
     }
 
-    DisposableEffect(extensionRuntime) {
-        extensionRuntime.start()
-        onDispose {
-            extensionRuntime.stop()
-        }
-    }
-
     /** Loads a file into the text editor, without the extension file-opener dispatch. */
     fun openInEditor(file: java.io.File) {
         editor.open(file)
@@ -575,11 +597,41 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
         documentPicker.launch(arrayOf(request.mimeType.ifBlank { "*/*" }))
     }
 
-    LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) {
-            installer.ensureRuntimeScripts()
-            languageExtensions.ensureManifests()
+    LaunchedEffect(extensionRuntime, languageRegistry, extensionStore, extensionInstaller) {
+        val setupResult = runCatching {
+            withContext(Dispatchers.IO) {
+                installer.ensureRuntimeScripts()
+                val preferences = context.getSharedPreferences("gratux_extensions", Context.MODE_PRIVATE)
+                val initialInstall = !preferences.getBoolean("language_extensions_installed", false)
+                val legacyEnabled = if (initialInstall) languageExtensions.legacyEnabledStates() else emptyMap()
+                for (entry in languageRegistry.list()) {
+                    val previous = extensionStore.get(entry.id)
+                    if (previous == null && initialInstall ||
+                        previous != null && Versions.compare(entry.version, previous.version) > 0
+                    ) {
+                        extensionInstaller.installFromRegistry(languageRegistry, entry)
+                    }
+                    val installedExtension = extensionStore.get(entry.id) ?: continue
+                    if (initialInstall) {
+                        extensionStore.setEnabled(entry.id, legacyEnabled[entry.id] ?: installedExtension.enabled)
+                        if (previous == null && entry.verified && entry.publisher == "gratux") {
+                            extensionStore.grant(entry.id, listOf(Permissions.LSP_REGISTER))
+                        }
+                    }
+                }
+                if (initialInstall) {
+                    languageExtensions.removeLegacyManifests()
+                    preferences.edit().putBoolean("language_extensions_installed", true).apply()
+                }
+            }
         }
+        extensionRuntime.start()
+        setupResult.exceptionOrNull()?.let {
+            message = "Could not set up bundled extensions: ${it.message}"
+        }
+    }
+    DisposableEffect(extensionRuntime) {
+        onDispose { extensionRuntime.stop() }
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -686,6 +738,7 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                         onUndo = { EditorBridge.undo() },
                         onRedo = { EditorBridge.redo() },
                         onRun = { runCurrent() },
+                        onExtensions = { showExtensions = true },
                         onPackages = { showPackages = true },
                         onGit = { showGit = true },
                         onAi = { showAi = true },
@@ -751,6 +804,7 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                         },
                         onSave = { saveFile() },
                         extensions = extensions,
+                        extensionRuntime = extensionRuntime,
                         lsp = lsp,
                         ai = aiCompletion,
                         onSelectionChanged = { json -> extensionRuntime.onSelectionChanged(json) },
@@ -840,20 +894,7 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                 store = extensionStore,
                 paths = extensionPaths,
                 runtime = extensionRuntime,
-                legacy = extensions,
                 onClose = { showExtensions = false },
-            )
-        }
-        if (showLegacyExtensions) {
-            ExtensionManagerScreen(
-                env = env,
-                manager = extensions,
-                languageExtensions = languageExtensions,
-                onSetupServer = { serverId ->
-                    showLegacyExtensions = false
-                    setupLanguageServer(serverId)
-                },
-                onClose = { showLegacyExtensions = false },
             )
         }
         if (showLanguageServers) {
@@ -861,6 +902,7 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                 env = env,
                 manager = lsp,
                 languageExtensions = languageExtensions,
+                runtime = extensionRuntime,
                 initialInstall = pendingLspSetup,
                 onClose = {
                     pendingLspSetup = null
@@ -897,32 +939,21 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                     "View: ${view.title}" to action
                 }
             }.getOrDefault(emptyList())
-            val extCommands: List<Pair<String, () -> Unit>> = runCatching {
-                extensions.enabledCommands().map { (cmd, _) ->
-                    val action: () -> Unit = { runExtensionAction(cmd.action) }
-                    cmd.title to action
-                }
-            }.getOrDefault(emptyList())
             CommandPalette(
                 onDismiss = { showCommandPalette = false },
                 commands = listOf<Pair<String, () -> Unit>>(
                     "Save file" to { saveFile() },
-                    "Undo" to { EditorBridge.undo() },
-                    "Redo" to { EditorBridge.redo() },
                     "Run current file" to { runCurrent() },
                     "Toggle explorer" to { showExplorer = !showExplorer },
-                    "Toggle header" to { setHeaderVisible(!showHeader) },
                     "Toggle terminal" to { showTerminal = !showTerminal },
-                    "Terminal full screen" to { showTerminal = true; terminalMaximized = !terminalMaximized },
                     "New terminal" to { addTerminal() },
-                    "Close terminal" to { closeTerminal(activeTerminal) },
                     "Open folder as workspace" to { showRootPicker = true },
                     "Open package manager" to { showPackages = true },
                     "Open source control" to { showGit = true },
                     "Open extensions" to { showExtensions = true },
-                    "Legacy manifest extensions" to { showLegacyExtensions = true },
                     "Language servers (LSP)" to { showLanguageServers = true },
-                ) + extCommands + platformCommands + platformViews,
+                ),
+                searchableCommands = platformCommands + platformViews,
             )
         }
 
@@ -941,7 +972,7 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                                 "Home" to env.home,
                                 "Storage" to java.io.File("/storage/emulated/0"),
                             ).forEach { (label, dir) ->
-                                OutlinedButton(onClick = { setRoot(dir); showRootPicker = false }) {
+                                OutlinedButton(onClick = { openRoot(dir) }) {
                                     Text(label, fontSize = 11.sp)
                                 }
                             }
@@ -962,33 +993,45 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        val f = java.io.File(customPath.trim())
-                        if (f.isDirectory) {
-                            setRoot(f)
-                            showRootPicker = false
-                        }
-                    }) { Text("Open") }
+                    TextButton(onClick = { openRoot(java.io.File(customPath.trim())) }) { Text("Open") }
                 },
                 dismissButton = { TextButton(onClick = { showRootPicker = false }) { Text("Cancel") } },
             )
         }
 
-        if (!hasAllFiles.value) {
+        if (showStorageAccessPrompt) {
             AlertDialog(
-                onDismissRequest = {},
-                title = { Text("Storage access") },
-                text = { Text("To open folders outside the app workspace (for example internal storage), grant 'All files access' to Gratux.") },
+                onDismissRequest = { showStorageAccessPrompt = false; pendingStorageRoot = null },
+                title = { Text("Allow shared storage access?") },
+                text = {
+                    Text(
+                        "Gratux needs Android's 'All files access' only to open this shared-storage workspace. " +
+                            "You can cancel and choose a single folder instead.",
+                    )
+                },
                 confirmButton = {
                     TextButton(onClick = {
-                        val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                            data = Uri.parse("package:${context.packageName}")
+                        showStorageAccessPrompt = false
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                                data = Uri.parse("package:${context.packageName}")
+                            }
+                            settingsLauncher.launch(intent)
+                        } else {
+                            pendingStorageRoot?.takeIf { it.isDirectory }?.let {
+                                workspace.setRoot(it)
+                                root = it
+                            }
+                            pendingStorageRoot = null
                         }
-                        settingsLauncher.launch(intent)
-                    }) { Text("Grant") }
+                    }) { Text("Continue") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { hasAllFiles.value = true }) { Text("Skip") }
+                    TextButton(onClick = {
+                        showStorageAccessPrompt = false
+                        pendingStorageRoot = null
+                        folderPicker.launch(null)
+                    }) { Text("Choose folder") }
                 },
             )
         }
@@ -1102,6 +1145,18 @@ private fun resolveTreePath(context: android.content.Context, uri: Uri): String?
     }
 }
 
+private fun requiresAllFilesAccess(dir: java.io.File, context: android.content.Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+    val path = runCatching { dir.canonicalPath }.getOrDefault(dir.absolutePath)
+    val appExternalPath = context.getExternalFilesDir(null)?.let {
+        runCatching { it.canonicalPath }.getOrNull()
+    }
+    if (appExternalPath != null &&
+        (path == appExternalPath || path.startsWith(appExternalPath + java.io.File.separator))
+    ) return false
+    return path == "/storage" || path.startsWith("/storage/")
+}
+
 /** Thin vertical handle between two panes. Drag left/right to resize the pane before it. */
 @Composable
 private fun PaneDivider(onDrag: (Float) -> Unit, onDragEnd: () -> Unit) {
@@ -1140,6 +1195,7 @@ private fun TopToolbar(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onRun: () -> Unit,
+    onExtensions: () -> Unit,
     onPackages: () -> Unit,
     onGit: () -> Unit,
     onAi: () -> Unit,
@@ -1166,6 +1222,9 @@ private fun TopToolbar(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
             )
+            IconButton(onClick = onExtensions, modifier = Modifier.size(iconSize)) {
+                Icon(Icons.Filled.Extension, contentDescription = "Extensions", tint = Color(0xFF9CDCFE))
+            }
             // A phone cannot fit every action once Undo/Redo are included; scroll the
             // actions instead of clipping them (the title keeps one third of the width).
             Row(
@@ -1197,7 +1256,7 @@ private fun TopToolbar(
                 }
                 if (!compact) {
                     IconButton(onClick = onPackages, modifier = Modifier.size(iconSize)) {
-                        Icon(Icons.Filled.Extension, contentDescription = "Packages", tint = Color(0xFF9CDCFE))
+                        Icon(Icons.Filled.Inventory2, contentDescription = "Packages", tint = Color(0xFF9CDCFE))
                     }
                     IconButton(onClick = onGit, modifier = Modifier.size(iconSize)) {
                         Icon(Icons.Filled.Source, contentDescription = "Git", tint = Color(0xFF9CDCFE))

@@ -253,6 +253,15 @@
       return true;
     },
 
+    selectAll: function () {
+      var v = view();
+      if (!v) return false;
+      v.dispatch({ selection: { anchor: 0, head: v.state.doc.length } });
+      v.focus();
+      scheduleSelection();
+      return true;
+    },
+
     replaceRange: function (from, to, text) {
       var v = view();
       if (!v) return false;

@@ -11,7 +11,9 @@ import androidx.compose.ui.unit.sp
 import com.gratux.ai.AiCompletion
 import com.gratux.editor.EditorState
 import com.gratux.editor.LspManager
+import com.gratux.extensions.ExtensionRuntime
 import com.gratux.linux.ExtensionManager
+import org.json.JSONArray
 import java.io.File
 
 /** File extension, or a language id for well-known files that have no extension. */
@@ -33,6 +35,7 @@ fun EditorPanel(
     modifier: Modifier = Modifier,
     onSave: () -> Unit = {},
     extensions: ExtensionManager? = null,
+    extensionRuntime: ExtensionRuntime? = null,
     lsp: LspManager? = null,
     ai: AiCompletion? = null,
     onSelectionChanged: (String) -> Unit = {},
@@ -43,7 +46,12 @@ fun EditorPanel(
             language = languageFor(editor.file),
             revision = editor.pushRevision,
             onTextChanged = { editor.updateText(it) },
-            snippetsJson = { extensions?.snippetsJson() ?: "[]" },
+            snippetsJson = {
+                val combined = JSONArray(extensions?.snippetsJson() ?: "[]")
+                val modern = JSONArray(extensionRuntime?.snippetsJson() ?: "[]")
+                for (index in 0 until modern.length()) combined.put(modern.get(index))
+                combined.toString()
+            },
             themeJson = { extensions?.themeJson() ?: "{}" },
             themeRevision = editor.themeRevision,
             lsp = lsp,

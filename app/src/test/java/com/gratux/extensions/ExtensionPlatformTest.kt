@@ -200,7 +200,12 @@ class ExtensionPlatformTest {
         assertTrue(Permissions.isKnown("terminal.execute"))
         assertTrue(Permissions.dangerOf("terminal.execute"))
         assertTrue(Permissions.dangerOf("filesystem.write"))
+        assertTrue(Permissions.dangerOf("filesystem.read"))
         assertTrue(!Permissions.dangerOf("editor.read"))
+        assertEquals(
+            setOf("editor.read", "commands.register"),
+            Permissions.initialGrants(listOf("editor.read", "filesystem.read", "commands.register")),
+        )
         assertTrue(Permissions.label("network.request").isNotBlank())
     }
 
@@ -244,6 +249,39 @@ class ExtensionPlatformTest {
                 assertEquals(manifest.permissions.toSet(), entry.permissions.toSet())
                 assertNotNull("${entry.id} has no bundled entry point", zip.getEntry(manifest.main))
                 assertTrue(manifest.engines["gratux"]!!.isNotBlank())
+            }
+        }
+    }
+
+    @Test
+    fun `bundled language extensions are declarative packages with verified hashes`() {
+        val languageAssets = File("src/main/assets/language-extensions")
+        val registry = LocalAssetRegistryProvider.parse(File(languageAssets, "registry.json").readText())
+        assertEquals(11, registry.size)
+
+        for (entry in registry) {
+            val release = entry.latest!!
+            val path = File(languageAssets, release.location.removePrefix("asset:language-extensions/"))
+            assertTrue("${entry.id} package is missing: $path", path.isFile)
+            assertTrue(entry.verified)
+
+            val actualHash = MessageDigest.getInstance("SHA-256")
+                .digest(path.readBytes())
+                .joinToString("") { "%02x".format(it) }
+            assertEquals("sha256:$actualHash", release.hash)
+
+            ZipFile(path).use { zip ->
+                val manifestEntry = zip.getEntry("gratux.json")
+                assertNotNull("${entry.id} has no gratux.json", manifestEntry)
+                val manifest = ManifestParser.parse(
+                    JSONObject(zip.getInputStream(manifestEntry).use { it.readBytes().toString(Charsets.UTF_8) }),
+                    path.parentFile!!,
+                )
+                assertEquals(entry.id, manifest.id)
+                assertEquals(ExtensionType.DECLARATIVE, manifest.type)
+                assertTrue(manifest.main.isBlank())
+                assertEquals(1, manifest.contributes.languageServers.size)
+                assertTrue(Permissions.LSP_REGISTER in manifest.permissions)
             }
         }
     }
