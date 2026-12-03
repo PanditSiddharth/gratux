@@ -15,7 +15,7 @@ Linux userland inside it**. It is built on top of Termux's work:
 
 - It downloads the official **Termux bootstrap** archive (bash, coreutils, dpkg-deb, curl, ...)
   and installs it into its own private app folder.
-- It uses the Termux terminal libraries (`terminal-view`, `termux-shared` 0.118.0, via JitPack).
+- It uses the Termux terminal libraries (`terminal-view`, `termux-shared` 0.118.3, via JitPack).
 - It adds an editor (CodeMirror in a WebView), a file explorer, a git panel, LSP language
   servers, an extension system, and an AI assistant/agent.
 - It has its own package manager, **`sid`**, which installs packages from the **official Termux
@@ -52,8 +52,15 @@ Consequences you must remember:
 - Asset scripts (`gratux.sh`, `doctor.sh`) are installed through `BootstrapInstaller.assetScript()`:
   the shebang becomes the real prefix and `/data/data/com.termux/files/usr` is replaced.
 - `sid.sh` is installed by `installPkgScript()`; only its shebang line is rewritten.
-- `targetSdk` is intentionally **28**: on 29+ Android blocks `exec()` of files in app data.
-  So the APK cannot go on Google Play as is.
+- **Play edition execution model** (since 2026-12-03): `targetSdk` is **37** and `minSdk` **30**.
+  Android 10+ refuses `execve()` on files in app-private storage, so every Termux binary and
+  script is started through `/system/bin/linker64` (`/system/bin/linker` on 32-bit) instead:
+  `TermuxCommandBuilder.prepare()` turns `bash foo.sh` into
+  `linker64 <prefix>/bin/bash bash foo.sh`. Non-ELF scripts are resolved to their shebang
+  interpreter first. The bootstrap therefore comes from the
+  **termux-play-store** fork (`bootstrap-2026.10.04-r1`), whose binaries are built for this
+  model, and the archive is verified against a pinned SHA-256. Do not lower `targetSdk`:
+  Play requires 36+ and the linker launch is what makes the userland work there.
 
 ## 3. Repository layout
 
@@ -65,7 +72,13 @@ docs/KNOWN_ISSUES.md              User-facing known problems + fixes (keep in sy
 docs/gratux-documentation.html    Source of the generated PDF guide (edit this, then rebuild)
 docs/Gratux-Documentation.pdf     Generated 20-page A4 documentation (Chrome headless)
 docs/build-documentation.sh       Regenerates the PDF from the HTML (needs Chrome on a PC)
-app/build.gradle.kts              App module (namespace/applicationId com.gratux, targetSdk 28)
+app/build.gradle.kts              App module (namespace/applicationId com.gratux, targetSdk 37, minSdk 30)
+docs/RELEASING.md                 Play upload steps, signing, policy declarations, listing text
+docs/PRIVACY_POLICY.md            Privacy policy text to host and link in the Play Console
+docs/ARCHITECTURE.md              Component map
+dist/                             Local release artifacts (git-ignored): .aab + .apk + checksums
+tools/patch-elf-16k.py            Re-aligns a prebuilt .so to 16 KB pages (see jniLibs/README.md)
+app/src/main/jniLibs/             Vendored libtermux.so copies, 16 KB aligned; they shadow the AAR ones
 app/build.gradle.kts.backup       Stray tracked backup file; probably should be deleted
 app/src/main/AndroidManifest.xml  Activity ".MainActivity", Application ".GratuxApp" (relative names;
                                   MainActivity declares configChanges so rotation does not reset the IDE)
@@ -113,15 +126,18 @@ for pip/go/cargo/composer), TLS cert variables, git/terminfo/pkg-config paths,
 binaries are patched, `LD_PRELOAD` = termux-exec (only after a start-up self test passes).
 
 **BootstrapInstaller** (`linux/BootstrapInstaller.kt`) — downloads
-`https://github.com/termux/termux-packages/releases/download/<release>/bootstrap-<arch>.zip`
-(release pinned in the file, currently `bootstrap-2026.11.29-r1+apt.android-7`), extracts,
+`https://github.com/termux-play-store/termux-packages/releases/download/<release>/bootstrap-<arch>.zip`
+(release pinned in the file, currently `bootstrap-2026.10.04-r1`, SHA-256 pinned per
+architecture), extracts,
 creates symlinks from `SYMLINKS.txt`, patches paths, installs `sid`, `gratux`/`code`/`open`,
 `gratux-doctor`, the npm/npx wrappers, and `etc/profile.d/00-gratux.sh`.
 `ensureRuntimeScripts()` refreshes scripts on every app upgrade. Termux's own `apt`, `apt-get`,
 `apt-cache` are replaced by stubs that point users to `sid`.
 
 **sid** (`assets/sid.sh`) — bash script. Downloads `Packages` indexes from
-`$PREFIX/etc/apt/sources.list` (+ `sources.list.d/*.list`), builds `packages.db` / `provides.db`,
+`$PREFIX/etc/apt/sources.list`, `sources.list.d/*.list` and `sources.list.d/*.sources`
+(deb822 — the Play bootstrap ships only `termux.sources`, so without the deb822 parser
+every `sid update` died with "No Termux repositories configured"), builds `packages.db` / `provides.db`,
 resolves dependencies, downloads `.deb`, verifies SHA256, extracts with `dpkg-deb`, relocates
 paths, copies into the prefix, runs `postinst`. State is in `usr/var/lib/gratux/`
 (`installed/`, `control/`, `cache/`, `lists/`). Commands: `update upgrade install uninstall
@@ -145,7 +161,9 @@ Together, Fireworks, Perplexity, Ollama, LM Studio, custom OpenAI-compatible.
 (`configChanges` in the manifest) and, while a shell is running, starts
 `terminal/KeepAliveService` (foreground service, notification "Gratux is running") in
 `onStop` so the process and the user's dev server are not recycled when they switch to the
-browser; `onStart`/`onDestroy` stop it again. `MainScreen` stores the last file, workspace
+browser; `onStart`/`onDestroy` stop it again. `MainActivity.maybeAskForNotifications()` asks
+for `POST_NOTIFICATIONS` once (Android 13+, after the userland is installed, remembered in
+`gratux_ui`) — without that grant the foreground-service notification is invisible. `MainScreen` stores the last file, workspace
 root, panel visibility and terminal height in the `gratux_ui` SharedPreferences and restores
 them on the next start (terminal sessions themselves do not survive a real process death —
 the shell restarts). `IdeShortcuts.handler` is registered in `IdeScreen`; it implements
@@ -235,29 +253,56 @@ the build/validation scripts. `assets/editor-gx.js` exposes `GxEditor` over the 
 
 ## 6. Current state of the repository
 
-- Git branch `main`, ahead of `origin/main` by 1 commit, with **many uncommitted changes**
-  (the rename moved/deleted `com/gratux/app/**` and added `com/gratux/**`; asset scripts and
-  docs changed). Nothing has been committed. `AGENTS.md` and `docs/KNOWN_ISSUES.md` were
-  untracked before this session; the extension platform adds new untracked trees
-  (`app/src/main/java/com/gratux/extensions/`, sibling `../gratux-sdk/`, `docs/EXTENSION_PLATFORM.md`,
-  `app/src/main/assets/extensions/`, `extension-host.*`, `extension-sdk.js`, `editor-gx.js`,
-  `app/src/test/`).
+- Git branch `main` is clean and pushed to the public Play-edition repository
+  <https://github.com/PanditSiddharth/gratux>. The older private repository was renamed to
+  `gratux-pro`; `gratux` is now the public source for this edition. The working tree contains
+  the package rename (`com/gratux/app/**` -> `com/gratux/**`), the extension platform
+  (`app/src/main/java/com/gratux/extensions/`, sibling `../gratux-sdk/`,
+  `docs/EXTENSION_PLATFORM.md`, `app/src/main/assets/extensions/`, `extension-host.*`,
+  `extension-sdk.js`, `editor-gx.js`, `app/src/test/`), the Play release docs and the
+  `jniLibs/` 16 KB copies.
 - `app/src/main/java/com/gratux/ui/components/` is an empty leftover directory from the rename
   (git does not track empty dirs, so it only exists in the working copy — safe to delete).
-- `./gradlew :app:testDebugUnitTest :app:assembleRelease` passes (2026-12-03); Android JVM tests
-  pass 14/14. The installable APK is `app/build/outputs/apk/release/app-release.apk` (version
-  0.1.5, versionCode 6). `cd ../extensions && npm run typecheck && npm run build` passes;
+- `./gradlew :app:testDebugUnitTest :app:bundleRelease :app:assembleRelease` passes
+  (2026-12-03); Android JVM tests pass 14/14. Release artifacts (version 0.1.6, versionCode 7,
+  targetSdk 37, minSdk 30) are copied to `dist/`:
+  `gratux-0.1.6-v7-release.aab` (Play upload) and `gratux-0.1.6-v7-release.apk` (device test),
+  signed with `app/gratux-upload.jks` (credentials in the git-ignored `app/key.properties`).
+  `cd ../extensions && npm run typecheck && npm run build` passes;
   HTML Runner 1.0.2, PDF Reader 1.0.4 and MP4 Player 1.0.5 are built and published to the
-  marketplace. File openers and workspace/picked-media streaming are still not exercised on a
-  device.
+  marketplace.
+- **Device test passed on 2026-12-03** (Samsung SM-M127G, Android 13 / API 33, 4 KB pages,
+  release APK side-loaded). Verified end to end: setup + bootstrap download/extraction/patch
+  (23.4 MB), IDE start, `uname -a`, `sid update` (2769 packages), `sid install jq` and
+  `sid install nodejs` + `node -v` (v26.3.1) + `npm -v` (11.17.0), editor open/save,
+  explorer, `gratux <file>` open-request, shared-storage read (`ls /sdcard/Download`),
+  keep-alive foreground service plus its notification after the new `POST_NOTIFICATIONS`
+  request, Extensions page with the live marketplace catalogue, a real marketplace install
+  (HTML Runner 1.0.2: download, checksum, permission dialog, grant) and a full-window
+  HTML preview view that rendered a workspace file and survived Reload. No crash/ANR in
+  `logcat -b crash`. The API 33 build is 4 KB-only, so 16 KB page alignment still only has
+  the static checks (`bundletool dump config` / `zipalign -c -P 16`).
+- Two bugs were found and fixed during that test: the missing deb822 `.sources` support in
+  `sid` (no repositories at all on a fresh Play-bootstrap install) and the missing
+  `POST_NOTIFICATIONS` request (invisible keep-alive notification on Android 13+).
 - Shell scripts syntax-checked on 2026-12-01: `bash -n sid.sh`,
   `dash -n doctor.sh`, `dash -n gratux.sh` all pass.
 
 ## 7. Open items / not verified (do these before trusting the related code)
 
-- ~~**Bootstrap release tag**~~ — verified 2026-12-01 through the GitHub releases API:
-  `bootstrap-2026.11.29-r1+apt.android-7` exists (published 2026-11-29) with all four assets
-  (`aarch64`, `arm`, `i686`, `x86_64`). Still no fallback to older tags if a future pin 404s.
+- ~~**Bootstrap release tag**~~ — verified 2026-12-03: all three
+  `bootstrap-2026.10.04-r1` assets of `termux-play-store/termux-packages` exist, their
+  SHA-256 matches the constants in `BootstrapInstaller`, and the archive has the expected
+  layout (`SYMLINKS.txt`, `bin/bash`, `lib/libtermux-exec.so`, top-level `bin|etc|lib|...`).
+  `bin/bash` is an ELF whose interpreter is `/system/bin/linker64`, i.e. it is built for the
+  linker-launch model. Still no fallback to older tags if a future pin 404s.
+- ~~**Play edition not run on a device**~~ — first device pass done 2026-12-03 on a Samsung
+  SM-M127G (Android 13 / API 33): setup, bootstrap, terminal exec through `linker64`,
+  `sid update/install`, Node/npm, editor, explorer, `gratux <file>`, shared storage,
+  keep-alive notification, marketplace install and an HTML preview view all work (details in
+  section 6). Still untested on a device: any 16 KB-page device (the test phone is 4 KB),
+  Android 11/12, x86_64/arm32 emulators, MP4 Player and PDF Reader previews (only HTML Runner
+  was exercised), picked-document streaming and the Android document picker.
 - ~~**Open-file path**~~ — verified 2026-12-01: `MainScreen.kt` polls
   `${filesDir}/.open_request` and `TermuxEnv` sets `GRATUX_OPEN_FILE` to the same file.
   Only the `gratux.sh` fallback (`$PREFIX/var/run/gratux/open_request`) differs; it matters
@@ -267,9 +312,9 @@ the build/validation scripts. `assets/editor-gx.js` exposes `GxEditor` over the 
   Tailwind fix was exercised on a PC (native `@tailwindcss/oxide-*` package removed →
   `@tailwindcss/oxide` loaded through `@tailwindcss/oxide-wasm32-wasi` and the CLI produced
   utility CSS); the Android addon failure itself has not been reproduced on a phone.
-- The rewritten top toolbar (scrollable actions, 34dp icons) has not been looked at on a
-  device; check that the title stays readable and all buttons are reachable by scrolling on
-  a narrow phone.
+- The rewritten top toolbar (scrollable actions, 34dp icons) has been seen on the SM-M127G
+  (720 px wide): title stays readable and the quick-actions sheet keeps every action
+  reachable. Not re-checked on a very narrow/large-font device.
 - Documented but **untested in Gratux**: `proot`/`termux-chroot` for programs with hard-coded
   `/tmp` or `/etc/resolv.conf`; `glibc-repo` + `glibc-runner` (`grun`) for glibc binaries
   (Bun/Deno etc.).
@@ -287,11 +332,18 @@ the build/validation scripts. `assets/editor-gx.js` exposes `GxEditor` over the 
   handshake and the inline-overlay window/touch problem were fixed on 2026-12-03 after three
   device reports; contributed views now open in a full-window WebView dialog and MP4 Player
   1.0.5 reports unsupported codecs.
-  Re-test all three preview extensions (HTML/MP4/PDF, workspace and picked files, streamed
-  and compatibility paths) on a phone. Language providers are
+  Device-verified on 2026-12-03: marketplace catalogue, install of HTML Runner 1.0.2 from the
+  live store (download, SHA-256, permission dialog/grant), and the HTML preview view
+  (workspace read, full-window render, Reload). Still to test on a phone: MP4 Player and PDF
+  Reader (workspace and picked files, streamed and compatibility paths), file-open dispatch
+  from the explorer, document picker and video fullscreen. Language providers are
   stored but the native editor does not request completion/hover/definition/formatting/code-action/symbol results yet
   (documented partial support). WebSocket is real but inside the shared JS sandbox; there is
   no Node.js host yet. See `docs/EXTENSION_PLATFORM.md` §"Support matrix".
+- Cosmetic (seen on device, not fixed): the command palette prints extension commands as
+  `<extension name>: <command title>`, and HTML Runner titles already start with `HTML:`, so
+  entries read `HTML: HTML: Run file`. The HTML preview header also formats the file size with
+  one decimal, so files below ~50 bytes show `0.0 KB`.
 
 ## 8. Rules for working on this project
 
@@ -309,6 +361,56 @@ the build/validation scripts. `assets/editor-gx.js` exposes `GxEditor` over the 
   code, commands and docs in English.
 
 ## 9. Change log
+
+- 2026-12-03 (public source repository): created the public GitHub repository
+  <https://github.com/PanditSiddharth/gratux> for the Play edition after the old private
+  repository was renamed to `gratux-pro`. Committed the package rename, extension platform,
+  Play release docs, 16 KB `jniLibs`, tests and tools, and pushed `main`. Added the source URL
+  to `README.md` and `docs/RELEASING.md`; removed the placeholder note from the privacy-policy
+  contact. The signed `dist/gratux-0.1.6-v7-release.aab` was rebuilt and re-verified before
+  publishing.
+- 2026-12-03 (first device test of the release build): side-loaded `dist/gratux-0.1.6-v7-release.apk`
+  on a Samsung SM-M127G (Android 13 / API 33) and ran the whole flow. Two real bugs surfaced and
+  were fixed:
+  - `sid update` failed with "No Termux repositories configured" on every fresh Play-bootstrap
+    install: the termux-play-store bootstrap only ships the deb822
+    `etc/apt/sources.list.d/termux.sources`, while `sid` parsed just `sources.list` and
+    `*.list`. `load_deb822_file()` now handles `Types/URIs/Suites/Components/Enabled` (several
+    values per field, `#` comments), including `Types: deb` filtering. Verified offline on a
+    fake prefix and on the phone (`sid update` → 2769 packages, `sid install jq`,
+    `sid install nodejs`, `node -v` → v26.3.1, `npm -v` → 11.17.0).
+  - `POST_NOTIFICATIONS` was never requested, so on Android 13+ the keep-alive foreground
+    service ran with an invisible notification. `MainActivity.maybeAskForNotifications()` asks
+    once after the userland exists (flag in `gratux_ui`); device-verified (`granted=true`,
+    notification record `gratux_keepalive`).
+  - Also device-verified: setup/bootstrap, terminal through `linker64`, editor save,
+    `gratux <file>` open request, `ls /sdcard/Download`, Extensions store + marketplace install
+    of HTML Runner 1.0.2 (permission dialog, workspace read, full-window HTML preview, Reload),
+    no crash/ANR in logcat. `dist/` AAB/APK were rebuilt with both fixes and re-validated
+    (`bundletool validate`, `jarsigner -verify`, `sha256sum`).
+- 2026-12-03 (Play Store release build): produced the first publishable release artifacts.
+  - `targetSdk` 37 / `minSdk` 30, Play-store execution model: all binaries and scripts are
+    launched through `/system/bin/linker64` by `TermuxCommandBuilder.prepare()`, and the
+    bootstrap comes from the `termux-play-store` fork with pinned SHA-256 checksums.
+  - Release signing wired to `app/key.properties` + `app/gratux-upload.jks` (both git-ignored);
+    `bundleRelease`/`assembleRelease` fail early with `validateReleaseSigning` when they are
+    missing.
+  - Built and verified: `dist/gratux-0.1.6-v7-release.aab` (Play upload),
+    `dist/gratux-0.1.6-v7-release.apk` (device test), `dist/SHA256SUMS.txt`. Signature,
+    package id, SDK levels, ABI split and absence of `debuggable` checked.
+  - Downloaded and hashed all three `bootstrap-2026.10.04-r1` archives from
+    `termux-play-store/termux-packages`; the values match the app's pinned constants and
+    `bin/bash` is a `linker64`-interpreter ELF, confirming the launch model.
+  - 16 KB page size: the Termux `libtermux.so` from the JitPack AAR is 4 KB aligned (Play
+    rejects that for 64-bit code from 2027-02-01 and 16 KB devices would run the app in
+    backcompat mode). Added `tools/patch-elf-16k.py` and re-aligned copies in
+    `app/src/main/jniLibs/` (they shadow the AAR copies); `bundletool dump config` reports
+    `PAGE_ALIGNMENT_16K` and `zipalign -c -P 16` passes.
+  - `bundletool validate` passes on the bundle and the launch-key signature verifies.
+  - Added `docs/PRIVACY_POLICY.md`, extended `docs/RELEASING.md` with the artifact table,
+    policy declarations and listing text; `dist/` is git-ignored.
+  - Nothing was installed or run on a device: the Play edition still needs a manual pass on
+    Android 11+ before a production rollout.
 
 - 2026-12-03 (third device round: empty views and dead panel buttons): the reported symptom
   was an open panel with its title/toolbar visible but no PDF/video/HTML content, Reload/Open

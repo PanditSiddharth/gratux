@@ -1,6 +1,7 @@
 package com.gratux.terminal
 
 import android.util.Log
+import com.gratux.linux.TermuxCommandBuilder
 import com.gratux.linux.TermuxEnv
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
@@ -87,9 +88,13 @@ class TermuxTerminalSession(private val env: TermuxEnv) {
                     else -> env.home
                 }
 
-                val shellPath = bash.absolutePath
-                // argv[0] must be part of the argument array. A leading '-' makes bash a login shell.
-                val args = arrayOf("-bash")
+                val launch = TermuxCommandBuilder.prepare(
+                    env.prefix,
+                    env.filesDir,
+                    bash,
+                    emptyList(),
+                    loginShell = true,
+                )
                 val envArray = env.environment().entries
                     .map { "${it.key}=${it.value}" }
                     .toTypedArray()
@@ -97,17 +102,17 @@ class TermuxTerminalSession(private val env: TermuxEnv) {
                 val client = buildClient()
 
                 val terminalSession = TerminalSession(
-                    shellPath,
+                    launch.executablePath,
                     workDir.absolutePath,
-                    args,
+                    launch.arguments.toTypedArray(),
                     envArray,
                     TRANSCRIPT_ROWS,
                     client,
                 )
                 session = terminalSession
 
-                // Match the two-argument updateSize signature exposed by the resolved Termux AAR.
-                terminalSession.updateSize(cols, rows)
+                // TerminalView supplies actual cell pixel dimensions after it attaches.
+                terminalSession.updateSize(cols, rows, 0, 0)
                 workingDir = workDir
                 isRunningBuffer.value = true
                 generationBuffer.value = generationBuffer.value + 1
@@ -240,7 +245,7 @@ class TermuxTerminalSession(private val env: TermuxEnv) {
     fun pid(): Int = underlyingSession?.pid ?: -1
 
     fun resize(cols: Int, rows: Int) {
-        runCatching { underlyingSession?.updateSize(cols, rows) }
+        runCatching { underlyingSession?.updateSize(cols, rows, 0, 0) }
     }
 
     private companion object {

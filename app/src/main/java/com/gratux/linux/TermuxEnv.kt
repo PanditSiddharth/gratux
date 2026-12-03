@@ -89,9 +89,9 @@ class TermuxEnv(context: Context) {
         for (dir in listOf(prefix, home, tmp, workspace, stateDir)) {
             dir.mkdirs()
             // Keep the directories private but usable by the app process.
-            dir.setReadable(true, false)
-            dir.setExecutable(true, false)
-            dir.setWritable(true, false)
+            dir.setReadable(true, true)
+            dir.setExecutable(true, true)
+            dir.setWritable(true, true)
         }
         installShellDefaults()
     }
@@ -224,7 +224,7 @@ class TermuxEnv(context: Context) {
             env["TERMUX_APP__DATA_DIR"] = dataDirAlias
             env["TERMUX_APP__LEGACY_DATA_DIR"] = dataDirAlias
             // Many build scripts detect Termux through this variable.
-            env["TERMUX_VERSION"] = "0.118.0"
+            env["TERMUX_VERSION"] = "0.118.3"
             // termux-exec makes "#!/usr/bin/env x" and "#!/bin/sh" scripts work.
             val exec = runCatching { termuxExecMarker.readText().trim() }.getOrNull()
             if (!exec.isNullOrEmpty() && File(exec).isFile) env["LD_PRELOAD"] = exec

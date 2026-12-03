@@ -56,6 +56,46 @@ curl_get() { # url outfile
 
 md5() { printf '%s' "$1" | md5sum | cut -d' ' -f1; }
 
+# Reads one deb822 .sources file (apt 2.4+ format, which is what the Play Store
+# bootstrap ships) and appends its repositories to the repo arrays. Every field
+# may hold several whitespace separated values.
+load_deb822_file() {
+  local file="$1"
+  local types="" uris="" suites="" comps="" enabled="yes" line u s c
+  flush_deb822() {
+    [ -n "$uris" ] && [ -n "$suites" ] || return 0
+    case "$enabled" in no|false|0) return 0 ;; esac
+    case " $types " in
+      *" deb "*) ;;
+      *) return 0 ;;
+    esac
+    for u in $uris; do
+      for s in $suites; do
+        for c in ${comps:-main}; do
+          REPO_URLS+=("${u%/}"); REPO_SUITES+=("$s"); REPO_COMPONENTS+=("$c")
+        done
+      done
+    done
+  }
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%%#*}"
+    line="$(printf '%s' "$line" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+    if [ -z "$line" ]; then
+      flush_deb822
+      types=""; uris=""; suites=""; comps=""; enabled="yes"
+      continue
+    fi
+    case "$line" in
+      Types:*) types="${line#*:}" ;;
+      URIs:*) uris="${line#*:}" ;;
+      Suites:*) suites="${line#*:}" ;;
+      Components:*) comps="${line#*:}" ;;
+      Enabled:*) enabled="$(printf '%s' "${line#*:}" | tr -d '[:space:]')" ;;
+    esac
+  done < "$file"
+  flush_deb822
+}
+
 load_repos() {
   REPO_URLS=(); REPO_SUITES=(); REPO_COMPONENTS=()
   local f line kind url suite comps
@@ -79,7 +119,12 @@ load_repos() {
       done
     done < "$f"
   done
-  [ "${#REPO_URLS[@]}" -gt 0 ] || die "No Termux repositories configured in $PREFIX/etc/apt/sources.list"
+  for f in "$PREFIX"/etc/apt/sources.list.d/*.sources; do
+    [ -f "$f" ] || continue
+    load_deb822_file "$f"
+  done
+  [ "${#REPO_URLS[@]}" -gt 0 ] ||
+    die "No Termux repositories configured in $PREFIX/etc/apt/sources.list or $PREFIX/etc/apt/sources.list.d/"
 }
 
 cmd_update() {
@@ -872,7 +917,8 @@ Commands:
 The commands apt, apt-get, apt-cache, apt-mark, dpkg and sudo are available too;
 they use sid behind the scenes.
 
-Repository configuration: \$PREFIX/etc/apt/sources.list
+Repository configuration: \$PREFIX/etc/apt/sources.list, \$PREFIX/etc/apt/sources.list.d/*.list
+and *.sources (deb822 format)
 EOF
 }
 

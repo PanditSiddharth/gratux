@@ -1,7 +1,30 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val releaseSigningPropertiesFile = project.file("key.properties")
+val releaseSigningProperties = Properties()
+val releaseSigningConfigured = if (releaseSigningPropertiesFile.isFile) {
+    releaseSigningPropertiesFile.inputStream().use(releaseSigningProperties::load)
+    val requiredProperties = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    val missingProperties = requiredProperties.filter {
+        releaseSigningProperties.getProperty(it).isNullOrBlank()
+    }
+    if (missingProperties.isNotEmpty()) {
+        throw GradleException(
+            "Missing ${missingProperties.joinToString()} in app/key.properties."
+        )
+    }
+    val keystore = project.file(releaseSigningProperties.getProperty("storeFile"))
+    if (!keystore.isFile) {
+        throw GradleException("Release keystore does not exist: ${keystore.path}")
+    }
+    true
+} else {
+    false
 }
 
 dependencies {
@@ -22,8 +45,8 @@ dependencies {
 
     // Termux terminal libraries (published via JitPack)
     // terminal-view transitively depends on terminal-emulator via api
-    implementation("com.termux.termux-app:terminal-view:0.118.0")
-    implementation("com.termux.termux-app:termux-shared:0.118.0")
+    implementation("com.github.termux.termux-app:terminal-view:v0.118.3")
+    implementation("com.github.termux.termux-app:termux-shared:v0.118.3")
     // Avoid Guava ListenableFuture duplicate-class conflicts with Termux libs
     implementation("com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava")
     // Desugaring for Java 8+ APIs used by Termux libraries on older devices
@@ -39,35 +62,42 @@ android {
     // Kotlin package of the source code (R class, imports). Since the package rename
     // it is the same as the installed app id below.
     namespace = "com.gratux"
-    compileSdk = 35
-    buildToolsVersion = "34.0.0"
+    compileSdk = 37
 
     defaultConfig {
         // The installed package name, which decides the data directory
         // /data/data/com.gratux. "com.gratux" has exactly as many characters as
         // "com.termux", so Termux paths can be rewritten in place later on.
         applicationId = "com.gratux"
-        minSdk = 26
-        // Intentionally 28 (same approach as Termux): on targetSdk >= 29 Android blocks
-        // exec() of files in the app data dir (W^X), which the bundled Linux userland needs.
-        targetSdk = 28
-        versionCode = 6
-        versionName = "0.1.5"
+        minSdk = 30
+        targetSdk = 37
+        versionCode = 7
+        versionName = "0.1.6"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
 
-    lint {
-        // Only relevant for Google Play uploads; this app is distributed as an APK.
-        disable += "ExpiredTargetSdkVersion"
+    signingConfigs {
+        if (releaseSigningConfigured) {
+            create("release") {
+                storeFile = project.file(releaseSigningProperties.getProperty("storeFile"))
+                storePassword = releaseSigningProperties.getProperty("storePassword")
+                keyAlias = releaseSigningProperties.getProperty("keyAlias")
+                keyPassword = releaseSigningProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // An unsigned release APK is rejected by Android ("package appears to be invalid").
-            // Sign with the debug key so the APK installs directly. Use your own keystore
-            // here if you ever publish the app.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (releaseSigningConfigured) {
+                signingConfigs.getByName("release")
+            } else {
+                null
+            }
         }
     }
     compileOptions {
@@ -76,19 +106,36 @@ android {
         // Desugaring for Java 8+ APIs used by Termux libraries on older devices
         isCoreLibraryDesugaringEnabled = true
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         compose = true
         buildConfig = true
     }
-    packagingOptions {
+    packaging {
         // Termux libs include native JNI (libtermux.so) for PTY creation.
         // Keep it — TerminalSession needs it to allocate a real PTY.
-        // Exclude META-INF duplicates that can appear from multiple AARs.
-        exclude("META-INF/AL2.0/LICENSE.md")
-        exclude("META-INF/LICENSE.md")
-        exclude("META-INF/NOTICE.md")
+        // Merge dependency notices rather than stripping them from the APK.
+        resources {
+            merges += setOf(
+                "META-INF/AL2.0/LICENSE.md",
+                "META-INF/LICENSE.md",
+                "META-INF/NOTICE.md",
+            )
+        }
+    }
+}
+
+val validateReleaseSigning = tasks.register("validateReleaseSigning") {
+    doLast {
+        if (!releaseSigningConfigured) {
+            throw GradleException(
+                "Release signing is not configured. Create app/key.properties using docs/RELEASING.md."
+            )
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name in setOf("assembleRelease", "bundleRelease", "packageRelease")) {
+        dependsOn(validateReleaseSigning)
     }
 }

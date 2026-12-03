@@ -9,6 +9,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.gratux.BuildConfig
 import org.json.JSONObject
 
 /**
@@ -79,7 +80,7 @@ class ExtensionHost(
         }
         view.isVerticalScrollBarEnabled = false
         view.isHorizontalScrollBarEnabled = false
-        WebView.setWebContentsDebuggingEnabled(true)
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         view.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(m: android.webkit.ConsoleMessage?): Boolean {
                 if (m != null) Log.d("GratuxExtHost", "${m.messageLevel()} ${m.message()} @${m.sourceId()}:${m.lineNumber()}")

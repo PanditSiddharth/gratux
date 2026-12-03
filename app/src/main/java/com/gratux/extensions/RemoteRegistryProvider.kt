@@ -149,10 +149,10 @@ class CompositeRegistryProvider(
         return merged.values.sortedBy { it.name.lowercase() }
     }
 
-    override suspend fun open(release: RegistryRelease): InputStream =
-        if (release.location.startsWith("https://") || release.location.startsWith("http://")) {
-            remote.open(release)
-        } else {
-            local.open(release)
-        }
+    override suspend fun open(release: RegistryRelease): InputStream = when {
+        release.location.startsWith("https://", ignoreCase = true) -> remote.open(release)
+        release.location.startsWith("http://", ignoreCase = true) ->
+            throw RegistryException("Marketplace extensions must be downloaded over HTTPS")
+        else -> local.open(release)
+    }
 }

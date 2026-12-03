@@ -1,6 +1,7 @@
 package com.gratux.editor
 
 import android.util.Log
+import com.gratux.linux.TermuxCommandBuilder
 import com.gratux.linux.TermuxEnv
 import org.json.JSONArray
 import org.json.JSONObject
@@ -49,8 +50,13 @@ class LspClient(
     init {
         val exe = File(env.prefix, "bin/${spec.executable}")
         if (!exe.isFile) error("${spec.executable} is not installed")
-        val command = listOf(exe.absolutePath) + spec.args
-        val builder = ProcessBuilder(command)
+        val launch = TermuxCommandBuilder.prepare(
+            env.prefix,
+            env.filesDir,
+            exe,
+            spec.args,
+        )
+        val builder = ProcessBuilder(launch.processBuilderArguments())
         builder.directory(root)
         builder.redirectErrorStream(false)
         builder.environment().clear()

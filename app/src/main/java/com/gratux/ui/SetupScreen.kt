@@ -55,15 +55,20 @@ fun SetupScreen(env: TermuxEnv, onInstalled: () -> Unit) {
                 Text("Linux environment", color = Color(0xFFD4D4D4), fontSize = 16.sp)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Gratux installs the official Termux bootstrap (bash, coreutils, " +
+                    "Gratux installs the Termux Play Store bootstrap (bash, coreutils, " +
                         "curl, dpkg-deb, ...) inside the app and uses the Termux package " +
                         "repositories for Node.js, Python, Git, compilers and more.",
                     color = Color(0xFFBBBBBB),
                     fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(12.dp))
+                val downloadSize = when (env.arch) {
+                    "arm" -> "~22 MB"
+                    "aarch64", "x86_64" -> "~25 MB"
+                    else -> "unsupported"
+                }
                 Text(
-                    "Device architecture: ${env.arch}   •   download: ~33 MB",
+                    "Device architecture: ${env.arch}   •   download: $downloadSize",
                     color = Color(0xFF858585),
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
@@ -128,9 +133,8 @@ fun SetupScreen(env: TermuxEnv, onInstalled: () -> Unit) {
 
         Spacer(Modifier.height(18.dp))
         Text(
-            "Binaries and packages are provided by the Termux project " +
-                "(termux-packages, GPL-compatible licenses). Gratux only relocates " +
-                "them into its own private prefix.",
+            "Gratux is licensed under GPL-3.0-only and uses Termux libraries and " +
+                "packages under their respective licenses. See the included open-source notices.",
             color = Color(0xFF6A6A6A),
             fontSize = 11.sp,
             textAlign = TextAlign.Center,

@@ -13,7 +13,13 @@ class Shell(private val env: TermuxEnv) {
 
     fun processBuilder(command: String, cwd: File = env.workspace): ProcessBuilder {
         val pb = if (env.isInstalled) {
-            ProcessBuilder(env.bash.path, "-l", "-c", command)
+            val launch = TermuxCommandBuilder.prepare(
+                env.prefix,
+                env.filesDir,
+                env.bash,
+                listOf("-l", "-c", command),
+            )
+            ProcessBuilder(launch.processBuilderArguments())
         } else {
             ProcessBuilder("/system/bin/sh", "-c", command)
         }

@@ -3,6 +3,7 @@ package com.gratux.terminal
 import android.os.SystemClock
 import android.util.Log
 import com.gratux.linux.Ansi
+import com.gratux.linux.TermuxCommandBuilder
 import com.gratux.linux.TermuxEnv
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.BufferedReader
@@ -36,11 +37,17 @@ class TerminalSession(private val env: TermuxEnv) {
             env.ensureDirs()
             val command = if (env.isInstalled) {
                 val script = File(env.prefix, "bin/script")
-                listOf(
-                    script.path, "-q", "-f", "-c",
-                    "stty rows $rows cols $cols 2>/dev/null; exec ${env.bash.path} -l",
-                    "/dev/null",
+                val launch = TermuxCommandBuilder.prepare(
+                    env.prefix,
+                    env.filesDir,
+                    script,
+                    listOf(
+                        "-q", "-f", "-c",
+                        "stty rows $rows cols $cols 2>/dev/null; exec ${env.bash.path} -l",
+                        "/dev/null",
+                    ),
                 )
+                launch.processBuilderArguments()
             } else {
                 listOf("/system/bin/sh", "-i")
             }

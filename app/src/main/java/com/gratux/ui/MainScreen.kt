@@ -1,7 +1,6 @@
 package com.gratux.ui
 
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import android.content.Context
@@ -171,14 +170,13 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
     var root by remember { mutableStateOf(workspace.root) }
     var showRootPicker by remember { mutableStateOf(false) }
     val hasAllFiles = remember {
-        mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager())
+        mutableStateOf(Environment.isExternalStorageManager())
     }
     var pendingStorageRoot by remember { mutableStateOf<java.io.File?>(null) }
     var showStorageAccessPrompt by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        hasAllFiles.value =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+        hasAllFiles.value = Environment.isExternalStorageManager()
         if (hasAllFiles.value) {
             pendingStorageRoot?.takeIf { it.isDirectory }?.let {
                 workspace.setRoot(it)
@@ -1012,18 +1010,10 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                 confirmButton = {
                     TextButton(onClick = {
                         showStorageAccessPrompt = false
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                            val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                                data = Uri.parse("package:${context.packageName}")
-                            }
-                            settingsLauncher.launch(intent)
-                        } else {
-                            pendingStorageRoot?.takeIf { it.isDirectory }?.let {
-                                workspace.setRoot(it)
-                                root = it
-                            }
-                            pendingStorageRoot = null
+                        val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                            data = Uri.parse("package:${context.packageName}")
                         }
+                        settingsLauncher.launch(intent)
                     }) { Text("Continue") }
                 },
                 dismissButton = {
@@ -1146,7 +1136,6 @@ private fun resolveTreePath(context: android.content.Context, uri: Uri): String?
 }
 
 private fun requiresAllFilesAccess(dir: java.io.File, context: android.content.Context): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
     val path = runCatching { dir.canonicalPath }.getOrDefault(dir.absolutePath)
     val appExternalPath = context.getExternalFilesDir(null)?.let {
         runCatching { it.canonicalPath }.getOrNull()

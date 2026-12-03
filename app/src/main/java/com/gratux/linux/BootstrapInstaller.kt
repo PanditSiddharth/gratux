@@ -14,16 +14,17 @@ import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
 
 /**
- * Downloads and installs the official Termux bootstrap archive into the Gratux
- * prefix.
+ * Downloads and installs the Termux Play Store bootstrap archive into the
+ * Gratux prefix.
  *
  * The archive contains prebuilt Android binaries (bash, coreutils, dpkg-deb,
- * curl, apt, ...) and is published by the termux-packages project. Gratux
- * reuses it instead of rebuilding the userland.
+ * curl, apt, ...) and is published by the Termux Play Store packages project.
+ * Gratux verifies its pinned SHA-256 before extraction.
  */
 class BootstrapInstaller(
     private val context: Context,
@@ -36,9 +37,15 @@ class BootstrapInstaller(
         val filesDone: Int = 0,
     )
 
-    private val release = "bootstrap-2026.11.29-r1+apt.android-7"
+    private val release = "bootstrap-2026.10.04-r1"
+    private val expectedSha256 = when (env.arch) {
+        "aarch64" -> "75a71ea34d5a0acef2cf15849b31b11d5c293fc34df5c74f4f905438202dad0d"
+        "arm" -> "2e053f50d36b01d00c330b509001fd630661a44a54998db503311033147d4ac6"
+        "x86_64" -> "3a2cd78d8546dad406a52b0458299b625ab059174503c70b4cd1c7093ae6069e"
+        else -> error("Unsupported Termux Play bootstrap architecture: ${env.arch}")
+    }
     private val downloadUrl =
-        "https://github.com/termux/termux-packages/releases/download/$release/bootstrap-${env.arch}.zip"
+        "https://github.com/termux-play-store/termux-packages/releases/download/$release/bootstrap-${env.arch}.zip"
 
     private val defaultPrefix = "${TermuxEnv.TERMUX_DATA}/files/usr"
 
@@ -49,7 +56,7 @@ class BootstrapInstaller(
         env.termuxExecMarker.delete()
         val zip = File(context.cacheDir, "bootstrap-${env.arch}.zip")
 
-        if (!zip.isFile || zip.length() < 1_000_000L) {
+        if (!zip.isFile || zip.length() < 1_000_000L || !hasExpectedChecksum(zip)) {
             download(zip, onProgress)
         }
 
@@ -69,6 +76,22 @@ class BootstrapInstaller(
         onProgress(Progress("Ready"))
     }
 
+    private fun hasExpectedChecksum(file: File): Boolean {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        val actual = digest.digest().joinToString("") {
+            (it.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
+        return actual.equals(expectedSha256, ignoreCase = true)
+    }
+
     /** Re-installs scripts on upgrade without touching the downloaded userland. */
     fun ensureRuntimeScripts() {
         if (!env.isInstalled) return
@@ -86,7 +109,13 @@ class BootstrapInstaller(
         // Repair bins cached by an older app version before the user runs them.
         val fixer = File(env.prefix, "libexec/gratux/fix-node-shebangs.sh")
         if (fixer.isFile) runCatching {
-            val pb = ProcessBuilder(File(env.prefix, "bin/bash").absolutePath, fixer.absolutePath)
+            val launch = TermuxCommandBuilder.prepare(
+                env.prefix,
+                env.filesDir,
+                env.bash,
+                listOf(fixer.absolutePath),
+            )
+            val pb = ProcessBuilder(launch.processBuilderArguments())
             pb.environment()["PATH"] = "${env.prefix.absolutePath}/bin:${System.getenv("PATH") ?: "/system/bin"}"
             pb.environment()["LD_LIBRARY_PATH"] = "${env.prefix.absolutePath}/lib"
             pb.environment()["HOME"] = env.home.absolutePath
@@ -129,6 +158,7 @@ class BootstrapInstaller(
                 }
             }
             if (total > 0 && done != total) error("Incomplete download ($done/$total bytes)")
+            if (!hasExpectedChecksum(part)) error("Bootstrap checksum verification failed")
             if (!part.renameTo(target)) {
                 part.copyTo(target, overwrite = true)
                 part.delete()
@@ -381,7 +411,13 @@ class BootstrapInstaller(
                 if (!library.isFile) continue
                 val works = runCatching {
                     // Android has no /usr/bin/env: this only succeeds through termux-exec.
-                    val builder = ProcessBuilder(env.bash.path, "-c", "/usr/bin/env true")
+                    val launch = TermuxCommandBuilder.prepare(
+                        env.prefix,
+                        env.filesDir,
+                        env.bash,
+                        listOf("-c", "/usr/bin/env true"),
+                    )
+                    val builder = ProcessBuilder(launch.processBuilderArguments())
                     builder.environment().clear()
                     builder.environment().putAll(
                         env.environment(mapOf("LD_PRELOAD" to library.absolutePath)),
