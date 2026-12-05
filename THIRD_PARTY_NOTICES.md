@@ -8,8 +8,10 @@ third-party components below keep their own licenses.
 Gratux uses the Termux terminal libraries `terminal-view` and
 `terminal-emulator` (version 0.118.3). The
 Android Terminal Emulator code used by these libraries is under Apache-2.0 as
-documented by the Termux app license. Gratux does not include the
-`termux-shared` library.
+documented by the Termux app license. A copy of that license is in
+[Apache-2.0.txt](./app/src/main/assets/licenses/Apache-2.0.txt); it applies to
+the third-party code released under it, not to Gratux's own code. Gratux does
+not include the `termux-shared` library.
 
 - [Termux app license and exceptions](https://github.com/termux/termux-app/blob/v0.118.3/LICENSE.md)
 - [Termux Play Store app source](https://github.com/termux-play-store/termux-apps)

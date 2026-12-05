@@ -8,8 +8,9 @@ GPL-3.0-only, with exceptions documented by upstream:
 - https://github.com/termux/termux-app/blob/v0.118.3/LICENSE.md
 
 The Android Terminal Emulator code used by the terminal libraries is under
-Apache-2.0 as documented by the Termux app license. Gratux does not include
-the `termux-shared` library.
+Apache-2.0 as documented by the Termux app license. A copy of that license is
+in `Apache-2.0.txt`; it applies to the third-party code released under it, not
+to Gratux's own code. Gratux does not include the `termux-shared` library.
 
 Gratux's Play-compatible binary launch logic was originally adapted from the
 model in Termux's `TermuxShellUtils` and has since been rewritten with a
