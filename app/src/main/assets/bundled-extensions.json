@@ -1,0 +1,188 @@
+[
+  {"id":"theme-dracula","name":"Dracula Theme","description":"Dark theme with purple accents.","contributes":{"themes":[{"name":"Dracula","colors":{"background":"#282a36","foreground":"#f8f8f2","gutter":"#21222c","accent":"#44475a"}}]}},
+  {"id":"theme-nord","name":"Nord Theme","description":"Arctic, bluish dark theme.","contributes":{"themes":[{"name":"Nord","colors":{"background":"#2e3440","foreground":"#d8dee9","gutter":"#2b303b","accent":"#3b4252"}}]}},
+  {"id":"theme-monokai","name":"Monokai Theme","description":"Classic Monokai colours.","contributes":{"themes":[{"name":"Monokai","colors":{"background":"#272822","foreground":"#f8f8f2","gutter":"#1e1f1c","accent":"#3e3d32"}}]}},
+  {"id":"theme-tokyo-night","name":"Tokyo Night Theme","description":"Dark blue theme inspired by Tokyo at night.","contributes":{"themes":[{"name":"Tokyo Night","colors":{"background":"#1a1b26","foreground":"#c0caf5","gutter":"#16161e","accent":"#292e42"}}]}},
+  {"id":"theme-github-dark","name":"GitHub Dark Theme","description":"GitHub's dark colour scheme.","contributes":{"themes":[{"name":"GitHub Dark","colors":{"background":"#0d1117","foreground":"#c9d1d9","gutter":"#010409","accent":"#161b22"}}]}},
+  {"id":"theme-solarized-light","name":"Solarized Light Theme","description":"Light theme, easy to read outdoors.","contributes":{"themes":[{"name":"Solarized Light","colors":{"background":"#fdf6e3","foreground":"#586e75","gutter":"#eee8d5","accent":"#eee8d5"}}]}},
+  {"id":"theme-gruvbox","name":"Gruvbox Theme","description":"Warm retro dark theme.","contributes":{"themes":[{"name":"Gruvbox Dark","colors":{"background":"#282828","foreground":"#ebdbb2","gutter":"#1d2021","accent":"#3c3836"}}]}},
+  {"id":"theme-catppuccin","name":"Catppuccin Theme","description":"Soothing pastel dark theme (Mocha).","contributes":{"themes":[{"name":"Catppuccin Mocha","colors":{"background":"#1e1e2e","foreground":"#cdd6f4","gutter":"#181825","accent":"#313244"}}]}},
+  {"id":"theme-high-contrast","name":"High Contrast Theme","description":"Pure black and white for bright sunlight.","contributes":{"themes":[{"name":"High Contrast","colors":{"background":"#000000","foreground":"#ffffff","gutter":"#0a0a0a","accent":"#1f1f1f"}}]}},
+
+  {"id":"ext-react-snippets","name":"React Snippets","description":"Components and hooks for JS/TS React.","contributes":{"snippets":[
+    {"language":"jsx","prefix":"rfc","body":"export default function ${1:Component}() {\n  return (\n    <div>${0}</div>\n  );\n}"},
+    {"language":"tsx","prefix":"rfc","body":"export default function ${1:Component}() {\n  return (\n    <div>${0}</div>\n  );\n}"},
+    {"language":"jsx","prefix":"ust","body":"const [${1:state}, set${2:State}] = useState(${3:null});"},
+    {"language":"tsx","prefix":"ust","body":"const [${1:state}, set${2:State}] = useState<${3:string}>(${4:''});"},
+    {"language":"jsx","prefix":"uef","body":"useEffect(() => {\n  ${0}\n  return () => {};\n}, [${1}]);"},
+    {"language":"tsx","prefix":"uef","body":"useEffect(() => {\n  ${0}\n  return () => {};\n}, [${1}]);"}]}},
+  {"id":"ext-nextjs-snippets","name":"Next.js Snippets","description":"App Router pages, layouts and route handlers.","contributes":{"snippets":[
+    {"language":"tsx","prefix":"npage","body":"export default function ${1:Page}() {\n  return (\n    <main>\n      ${0}\n    </main>\n  );\n}"},
+    {"language":"tsx","prefix":"nclient","body":"'use client';\n\nimport { useState } from 'react';\n\nexport default function ${1:Component}() {\n  return <div>${0}</div>;\n}"},
+    {"language":"ts","prefix":"nroute","body":"import { NextResponse } from 'next/server';\n\nexport async function GET() {\n  return NextResponse.json({ ${0} });\n}"}]}},
+  {"id":"ext-vue-snippets","name":"Vue Snippets","description":"Single-file component skeletons.","contributes":{"snippets":[
+    {"language":"vue","prefix":"vbase","body":"<script setup>\nimport { ref } from 'vue';\nconst ${1:count} = ref(0);\n</script>\n\n<template>\n  <div>${0}</div>\n</template>\n\n<style scoped>\n</style>"},
+    {"language":"vue","prefix":"vref","body":"const ${1:name} = ref(${2:null});"}]}},
+  {"id":"ext-svelte-snippets","name":"Svelte Snippets","description":"Svelte component skeletons.","contributes":{"snippets":[
+    {"language":"svelte","prefix":"sbase","body":"<script>\n  let ${1:count} = 0;\n</script>\n\n<main>\n  ${0}\n</main>\n\n<style>\n</style>"},
+    {"language":"svelte","prefix":"seach","body":"{#each ${1:items} as ${2:item}}\n  ${0}\n{/each}"}]}},
+  {"id":"ext-express-snippets","name":"Express Snippets","description":"Express servers, routes and middleware.","contributes":{"snippets":[
+    {"language":"js","prefix":"expapp","body":"const express = require('express');\nconst app = express();\napp.use(express.json());\n\napp.get('/', (req, res) => {\n  res.send('Hello');\n});\n\napp.listen(${1:3000}, () => console.log('Listening on ${1:3000}'));"},
+    {"language":"js","prefix":"route","body":"app.${1:get}('/${2:path}', async (req, res) => {\n  ${0}\n});"},
+    {"language":"js","prefix":"mw","body":"app.use((req, res, next) => {\n  ${0}\n  next();\n});"}]}},
+  {"id":"ext-typescript-snippets","name":"TypeScript Snippets","description":"Types, enums, generics.","contributes":{"snippets":[
+    {"language":"ts","prefix":"type","body":"type ${1:Name} = {\n  ${0}\n};"},
+    {"language":"ts","prefix":"enum","body":"enum ${1:Name} {\n  ${0}\n}"},
+    {"language":"ts","prefix":"gfn","body":"function ${1:name}<T>(${2:arg}: T): T {\n  ${0}\n}"},
+    {"language":"ts","prefix":"afn","body":"export const ${1:name} = async (${2}): Promise<${3:void}> => {\n  ${0}\n};"}]}},
+  {"id":"ext-node-snippets","name":"Node.js Snippets","description":"fs, path, http and process helpers.","contributes":{"snippets":[
+    {"language":"js","prefix":"readf","body":"const fs = require('fs');\nconst ${1:data} = fs.readFileSync('${2:file.txt}', 'utf8');"},
+    {"language":"js","prefix":"httpsrv","body":"require('http').createServer((req, res) => {\n  res.end('ok');\n}).listen(${1:3000});"},
+    {"language":"js","prefix":"argv","body":"const args = process.argv.slice(2);"},
+    {"language":"js","prefix":"envv","body":"const ${1:PORT} = process.env.${1:PORT} || ${2:3000};"}]}},
+  {"id":"ext-tailwind-helper","name":"Tailwind CSS Helper","description":"Utility-class snippets and Tailwind commands.","contributes":{"commands":[
+    {"id":"tw.install","title":"Tailwind: Install in project","action":"npm install -D tailwindcss @tailwindcss/postcss postcss"}],
+    "snippets":[
+    {"language":"html","prefix":"twcard","body":"<div class=\"rounded-xl border p-4 shadow\">\n  ${0}\n</div>"},
+    {"language":"html","prefix":"twbtn","body":"<button class=\"rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700\">${0}</button>"},
+    {"language":"html","prefix":"twcenter","body":"<div class=\"flex min-h-screen items-center justify-center\">\n  ${0}\n</div>"},
+    {"language":"tsx","prefix":"twcenter","body":"<div className=\"flex min-h-screen items-center justify-center\">\n  ${0}\n</div>"}]}},
+  {"id":"ext-django-snippets","name":"Django Snippets","description":"Models, views and URL patterns.","contributes":{"snippets":[
+    {"language":"py","prefix":"dmodel","body":"class ${1:Name}(models.Model):\n    ${2:title} = models.CharField(max_length=200)\n\n    def __str__(self):\n        return self.${2:title}"},
+    {"language":"py","prefix":"dview","body":"def ${1:view}(request):\n    return render(request, '${2:template.html}', {${0}})"},
+    {"language":"py","prefix":"durl","body":"path('${1:route}/', views.${2:view}, name='${3:name}'),"}]}},
+  {"id":"ext-flask-fastapi-snippets","name":"Flask & FastAPI Snippets","description":"Minimal web app skeletons for Python.","contributes":{"snippets":[
+    {"language":"py","prefix":"flaskapp","body":"from flask import Flask, jsonify\n\napp = Flask(__name__)\n\n@app.route('/')\ndef index():\n    return jsonify(message='Hello')\n\nif __name__ == '__main__':\n    app.run(host='0.0.0.0', port=${1:5000}, debug=True)"},
+    {"language":"py","prefix":"fastapp","body":"from fastapi import FastAPI\n\napp = FastAPI()\n\n@app.get('/')\ndef read_root():\n    return {'message': 'Hello'}"}]}},
+  {"id":"ext-python-extras","name":"Python Extras","description":"dataclass, argparse, logging and file helpers.","contributes":{"snippets":[
+    {"language":"py","prefix":"dc","body":"from dataclasses import dataclass\n\n@dataclass\nclass ${1:Name}:\n    ${0}"},
+    {"language":"py","prefix":"argp","body":"import argparse\n\nparser = argparse.ArgumentParser()\nparser.add_argument('${1:name}')\nargs = parser.parse_args()"},
+    {"language":"py","prefix":"withopen","body":"with open('${1:file.txt}', '${2:r}') as f:\n    ${0}"},
+    {"language":"py","prefix":"tryex","body":"try:\n    ${1:pass}\nexcept ${2:Exception} as e:\n    ${0}"}]}},
+  {"id":"ext-pytest","name":"Pytest Support","description":"Test snippets and a command to run pytest.","contributes":{"commands":[
+    {"id":"pytest.run","title":"Pytest: Run all tests","action":"python -m pytest -q"},
+    {"id":"pytest.file","title":"Pytest: Run current file","action":"python -m pytest -q ${file}"}],
+    "snippets":[
+    {"language":"py","prefix":"test","body":"def test_${1:name}():\n    assert ${0}"},
+    {"language":"py","prefix":"fixture","body":"import pytest\n\n@pytest.fixture\ndef ${1:name}():\n    return ${0}"}]}},
+  {"id":"ext-java-snippets","name":"Java Snippets","description":"Class, main and printing shortcuts.","contributes":{"snippets":[
+    {"language":"java","prefix":"main","body":"public class ${1:Main} {\n    public static void main(String[] args) {\n        ${0}\n    }\n}"},
+    {"language":"java","prefix":"sout","body":"System.out.println(${0});"},
+    {"language":"java","prefix":"fori","body":"for (int ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) {\n    ${0}\n}"}]}},
+  {"id":"ext-kotlin-snippets","name":"Kotlin Snippets","description":"Kotlin entry points and data classes.","contributes":{"snippets":[
+    {"language":"kt","prefix":"main","body":"fun main() {\n    ${0}\n}"},
+    {"language":"kt","prefix":"dc","body":"data class ${1:Name}(val ${2:id}: ${3:Int})"},
+    {"language":"kt","prefix":"fn","body":"fun ${1:name}(${2}): ${3:Unit} {\n    ${0}\n}"}]}},
+  {"id":"ext-php-snippets","name":"PHP Snippets","description":"PHP tags, classes and functions.","contributes":{"snippets":[
+    {"language":"php","prefix":"php","body":"<?php\n\n${0}"},
+    {"language":"php","prefix":"class","body":"class ${1:Name}\n{\n    public function __construct()\n    {\n        ${0}\n    }\n}"},
+    {"language":"php","prefix":"fn","body":"function ${1:name}(${2}) {\n    ${0}\n}"}]}},
+  {"id":"ext-ruby-snippets","name":"Ruby Snippets","description":"Methods, classes and blocks.","contributes":{"snippets":[
+    {"language":"rb","prefix":"def","body":"def ${1:name}(${2})\n  ${0}\nend"},
+    {"language":"rb","prefix":"class","body":"class ${1:Name}\n  def initialize(${2})\n    ${0}\n  end\nend"},
+    {"language":"rb","prefix":"each","body":"${1:items}.each do |${2:item}|\n  ${0}\nend"}]}},
+  {"id":"ext-markdown-snippets","name":"Markdown Snippets","description":"Links, images, tables, code blocks.","contributes":{"snippets":[
+    {"language":"md","prefix":"link","body":"[${1:text}](${2:https://})"},
+    {"language":"md","prefix":"img","body":"![${1:alt}](${2:path})"},
+    {"language":"md","prefix":"table","body":"| ${1:Col1} | ${2:Col2} |\n| --- | --- |\n| ${3} | ${0} |"},
+    {"language":"md","prefix":"code","body":"```${1:js}\n${0}\n```"},
+    {"language":"md","prefix":"task","body":"- [ ] ${0}"}]}},
+  {"id":"ext-sql-snippets","name":"SQL Snippets","description":"Common queries and table definitions.","contributes":{"snippets":[
+    {"language":"sql","prefix":"sel","body":"SELECT ${1:*}\nFROM ${2:table}\nWHERE ${0};"},
+    {"language":"sql","prefix":"ins","body":"INSERT INTO ${1:table} (${2:cols})\nVALUES (${0});"},
+    {"language":"sql","prefix":"ct","body":"CREATE TABLE ${1:name} (\n  id INTEGER PRIMARY KEY,\n  ${0}\n);"},
+    {"language":"sql","prefix":"join","body":"SELECT ${1:*}\nFROM ${2:a}\nJOIN ${3:b} ON ${2:a}.${4:id} = ${3:b}.${5:a_id};"}]}},
+  {"id":"ext-docker-snippets","name":"Dockerfile Snippets","description":"Base Dockerfiles for Node and Python.","contributes":{"snippets":[
+    {"language":"dockerfile","prefix":"node","body":"FROM node:lts-alpine\nWORKDIR /app\nCOPY package*.json ./\nRUN npm ci\nCOPY . .\nEXPOSE ${1:3000}\nCMD [\"npm\", \"start\"]"},
+    {"language":"dockerfile","prefix":"python","body":"FROM python:3-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY . .\nCMD [\"python\", \"${1:app.py}\"]"}]}},
+  {"id":"ext-github-actions","name":"GitHub Actions Snippets","description":"CI workflow templates.","contributes":{"snippets":[
+    {"language":"yml","prefix":"ghnode","body":"name: CI\non: [push, pull_request]\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: lts/*\n      - run: npm ci\n      - run: npm test"},
+    {"language":"yaml","prefix":"ghnode","body":"name: CI\non: [push, pull_request]\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: lts/*\n      - run: npm ci\n      - run: npm test"}]}},
+  {"id":"ext-html-snippets","name":"HTML Snippets","description":"Lists, forms, tables, links, scripts.","contributes":{"snippets":[
+    {"language":"html","prefix":"ul","body":"<ul>\n  <li>${0}</li>\n</ul>"},
+    {"language":"html","prefix":"a","body":"<a href=\"${1:#}\">${0}</a>"},
+    {"language":"html","prefix":"img","body":"<img src=\"${1:src}\" alt=\"${0}\">"},
+    {"language":"html","prefix":"form","body":"<form action=\"${1}\" method=\"post\">\n  <input type=\"text\" name=\"${2:name}\">\n  <button type=\"submit\">${0:Send}</button>\n</form>"},
+    {"language":"html","prefix":"script","body":"<script src=\"${0:app.js}\"></script>"}]}},
+  {"id":"ext-css-snippets","name":"CSS Snippets","description":"Grid, media queries, variables, keyframes.","contributes":{"snippets":[
+    {"language":"css","prefix":"grid","body":"display: grid;\ngrid-template-columns: repeat(${1:3}, 1fr);\ngap: ${2:1rem};"},
+    {"language":"css","prefix":"media","body":"@media (max-width: ${1:640px}) {\n  ${0}\n}"},
+    {"language":"css","prefix":"vars","body":":root {\n  --${1:color}: ${2:#333};\n}"},
+    {"language":"css","prefix":"keyframes","body":"@keyframes ${1:name} {\n  from { ${2} }\n  to { ${0} }\n}"}]}},
+  {"id":"ext-jest-snippets","name":"Jest / Vitest Snippets","description":"describe, it, expect and mocks.","contributes":{"commands":[
+    {"id":"jest.run","title":"Tests: Run npm test","action":"npm test"}],
+    "snippets":[
+    {"language":"js","prefix":"desc","body":"describe('${1:suite}', () => {\n  it('${2:works}', () => {\n    expect(${3}).toBe(${0});\n  });\n});"},
+    {"language":"ts","prefix":"desc","body":"describe('${1:suite}', () => {\n  it('${2:works}', () => {\n    expect(${3}).toBe(${0});\n  });\n});"},
+    {"language":"js","prefix":"mock","body":"const ${1:fn} = jest.fn();"}]}},
+  {"id":"ext-shell-extras","name":"Shell Script Extras","description":"case, loops, trap and getopts.","contributes":{"snippets":[
+    {"language":"sh","prefix":"for","body":"for ${1:i} in ${2:*}; do\n  ${0}\ndone"},
+    {"language":"sh","prefix":"case","body":"case \"$${1:var}\" in\n  ${2:a}) ${0} ;;\n  *) ;;\nesac"},
+    {"language":"sh","prefix":"trap","body":"trap '${1:cleanup}' EXIT"},
+    {"language":"sh","prefix":"shebang","body":"#!/usr/bin/env bash\nset -euo pipefail\n${0}"}]}},
+  {"id":"ext-go-extras","name":"Go Extras","description":"Handlers, loops and error checks.","contributes":{"snippets":[
+    {"language":"go","prefix":"iferr","body":"if err != nil {\n\treturn ${1:err}\n}"},
+    {"language":"go","prefix":"handler","body":"func ${1:handler}(w http.ResponseWriter, r *http.Request) {\n\t${0}\n}"},
+    {"language":"go","prefix":"forr","body":"for ${1:i}, ${2:v} := range ${3:items} {\n\t${0}\n}"}]}},
+  {"id":"ext-rust-extras","name":"Rust Extras","description":"impl, match, derive and tests.","contributes":{"snippets":[
+    {"language":"rs","prefix":"impl","body":"impl ${1:Type} {\n    ${0}\n}"},
+    {"language":"rs","prefix":"match","body":"match ${1:value} {\n    ${2:pattern} => ${0},\n    _ => {}\n}"},
+    {"language":"rs","prefix":"test","body":"#[test]\nfn ${1:name}() {\n    ${0}\n}"}]}},
+  {"id":"ext-cpp-extras","name":"C/C++ Extras","description":"Classes, loops and common includes.","contributes":{"snippets":[
+    {"language":"cpp","prefix":"class","body":"class ${1:Name} {\npublic:\n    ${1:Name}();\n    ~${1:Name}();\n};"},
+    {"language":"cpp","prefix":"fori","body":"for (int ${1:i} = 0; ${1:i} < ${2:n}; ++${1:i}) {\n    ${0}\n}"},
+    {"language":"cpp","prefix":"cout","body":"std::cout << ${0} << std::endl;"}]}},
+
+  {"id":"tool-prettier","name":"Prettier","description":"Format the current file or the whole project.","contributes":{"commands":[
+    {"id":"prettier.file","title":"Prettier: Format current file","action":"npx --yes prettier --write ${file}"},
+    {"id":"prettier.all","title":"Prettier: Format project","action":"npx --yes prettier --write ."}]}},
+  {"id":"tool-eslint","name":"ESLint","description":"Lint and auto-fix JavaScript / TypeScript.","contributes":{"commands":[
+    {"id":"eslint.run","title":"ESLint: Lint project","action":"npx --yes eslint ."},
+    {"id":"eslint.fix","title":"ESLint: Fix project","action":"npx --yes eslint . --fix"}]}},
+  {"id":"tool-git","name":"Git Tools","description":"Everyday git commands from the palette.","contributes":{"commands":[
+    {"id":"git.status","title":"Git: Status","action":"git status -sb"},
+    {"id":"git.diff","title":"Git: Diff","action":"git diff"},
+    {"id":"git.log","title":"Git: Log graph","action":"git log --oneline --graph --decorate -20"},
+    {"id":"git.stash","title":"Git: Stash changes","action":"git stash"},
+    {"id":"git.pull","title":"Git: Pull","action":"git pull"},
+    {"id":"git.push","title":"Git: Push","action":"git push"}]}},
+  {"id":"tool-npm","name":"npm Scripts","description":"Install, run, build and audit.","contributes":{"commands":[
+    {"id":"npm.install","title":"npm: Install","action":"npm install"},
+    {"id":"npm.dev","title":"npm: Run dev","action":"npm run dev"},
+    {"id":"npm.build","title":"npm: Run build","action":"npm run build"},
+    {"id":"npm.test","title":"npm: Run test","action":"npm test"},
+    {"id":"npm.outdated","title":"npm: Outdated packages","action":"npm outdated"},
+    {"id":"npm.audit","title":"npm: Audit","action":"npm audit"}]}},
+  {"id":"tool-vite","name":"Vite Tools","description":"Create and run Vite projects.","contributes":{"commands":[
+    {"id":"vite.react","title":"Vite: New React + TS app","action":"npm create vite@latest my-vite-app -- --template react-ts"},
+    {"id":"vite.vanilla","title":"Vite: New vanilla app","action":"npm create vite@latest my-vite-app -- --template vanilla"},
+    {"id":"vite.host","title":"Vite: Dev server (LAN)","action":"npx vite --host"}]}},
+  {"id":"tool-python-env","name":"Python Environment","description":"Virtualenv, requirements, formatters.","contributes":{"commands":[
+    {"id":"py.venv","title":"Python: Create virtualenv (.venv)","action":"python -m venv .venv && echo 'Activate with: . .venv/bin/activate'"},
+    {"id":"py.req","title":"Python: pip install -r requirements.txt","action":"pip install -r requirements.txt"},
+    {"id":"py.black","title":"Python: Format file with black","action":"pip install -q black && black ${file}"},
+    {"id":"py.ruff","title":"Python: Lint project with ruff","action":"pip install -q ruff && ruff check ."}]}},
+  {"id":"tool-live-server","name":"Live Server","description":"Serve the workspace over HTTP.","contributes":{"commands":[
+    {"id":"serve.node","title":"Live Server: npx serve (port 3000)","action":"npx --yes serve -l 3000 ."},
+    {"id":"serve.py","title":"Live Server: python http.server (8000)","action":"python -m http.server 8000"}]}},
+  {"id":"tool-todo-tree","name":"TODO Tree","description":"Find TODO / FIXME comments.","contributes":{"commands":[
+    {"id":"todo.find","title":"TODO: List all TODO / FIXME","action":"grep -rnE 'TODO|FIXME|HACK' --exclude-dir=node_modules --exclude-dir=.git ."}]}},
+  {"id":"tool-typescript","name":"TypeScript Tools","description":"Type-check and init tsconfig.","contributes":{"commands":[
+    {"id":"ts.check","title":"TypeScript: Type-check (tsc --noEmit)","action":"npx --yes tsc --noEmit"},
+    {"id":"ts.init","title":"TypeScript: Create tsconfig.json","action":"npx --yes tsc --init"}]}},
+  {"id":"tool-gratux-doctor","name":"Gratux Doctor","description":"Diagnose and repair Node / npm / Next.js on Android.","contributes":{"commands":[
+    {"id":"doctor.check","title":"Gratux Doctor: Check environment","action":"gratux-doctor"},
+    {"id":"doctor.fix","title":"Gratux Doctor: Check and fix project","action":"gratux-doctor --fix"},
+    {"id":"doctor.bins","title":"Gratux Doctor: Fix node_modules shebangs","action":"fixbins"}]}},
+  {"id":"tool-code-stats","name":"Code Stats","description":"Lines of code and folder sizes.","contributes":{"commands":[
+    {"id":"stats.loc","title":"Stats: Count lines of code","action":"find . -type f \\( -name '*.js' -o -name '*.ts' -o -name '*.tsx' -o -name '*.py' -o -name '*.kt' -o -name '*.java' -o -name '*.go' -o -name '*.rs' -o -name '*.c' -o -name '*.cpp' \\) -not -path './node_modules/*' -not -path './.git/*' | xargs wc -l | tail -n 1"},
+    {"id":"stats.du","title":"Stats: Folder sizes","action":"du -sh * 2>/dev/null | sort -h"}]}},
+  {"id":"tool-scaffolds","name":"Project Scaffolds","description":"Start new projects with Android-safe defaults.","contributes":{"commands":[
+    {"id":"scaffold.next","title":"New: Next.js app (webpack, Android-ready)","action":"npx --yes create-next-app@latest my-next-app --yes && cd my-next-app && gratux-doctor --fix"},
+    {"id":"scaffold.express","title":"New: Express app","action":"mkdir -p my-express-app && cd my-express-app && npm init -y && npm install express"},
+    {"id":"scaffold.flask","title":"New: Flask app","action":"mkdir -p my-flask-app && cd my-flask-app && pip install flask && printf \"from flask import Flask\\napp = Flask(__name__)\\n\\n@app.route('/')\\ndef index():\\n    return 'Hello'\\n\" > app.py"}]}},
+  {"id":"tool-dotfiles","name":"Dotfile Templates","description":".gitignore and .env.example generators.","contributes":{"commands":[
+    {"id":"dot.gitignore","title":"Create .gitignore for Node","action":"printf 'node_modules/\\n.next/\\ndist/\\n.env\\n.env.local\\n*.log\\n' > .gitignore && echo created .gitignore"},
+    {"id":"dot.gitignore-py","title":"Create .gitignore for Python","action":"printf '__pycache__/\\n*.pyc\\n.venv/\\n.env\\n' > .gitignore && echo created .gitignore"},
+    {"id":"dot.env","title":"Create .env.example","action":"printf 'PORT=3000\\nDATABASE_URL=\\n' > .env.example && echo created .env.example"}]}}
+]

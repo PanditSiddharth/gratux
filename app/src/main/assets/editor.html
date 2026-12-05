@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Gratux Editor</title>
+<style>
+  :root { --gx-bg:#1e1e1e; --gx-fg:#d4d4d4; --gx-gutter:#252526; --gx-accent:#2a2d2e; }
+  html, body {
+    margin:0; padding:0; background:var(--gx-bg); color:var(--gx-fg);
+    overflow:hidden; -webkit-text-size-adjust:100%; touch-action:pan-y;
+  }
+  /* Android WebView resolves percentage heights to 0, so fit() sets explicit px heights. */
+  #editor { position:absolute; top:0; left:0; overflow:hidden; width:100%; }
+  #editor .cm-editor { height:100%; font-size:14px; background:var(--gx-bg); color:var(--gx-fg); }
+  #editor .cm-scroller { font-family:"Consolas","Menlo","Monaco",monospace; line-height:20px; overflow-x:hidden; }
+  #editor .cm-content { padding-right:12px; }
+  /* Compact line numbers. CodeMirror's default gutter is at least 20px wide plus
+     ~8px of padding, which eats too much width on a phone. The line-height has to
+     match the content's line-height (see .cm-scroller) or the numbers drift. */
+  #editor .cm-gutters {
+    background:var(--gx-gutter); color:#858585; border-right:1px solid #3c3c3c;
+    font-size:10px; line-height:20px; min-width:0;
+  }
+  #editor .cm-lineNumbers .cm-gutterElement { padding:0 3px 0 3px; min-width:0; }
+  @media (max-width:480px) {
+    #editor .cm-editor { font-size:13px; }
+    #editor .cm-scroller { line-height:19px; }
+    #editor .cm-gutters { line-height:19px; }
+    #editor .cm-lineNumbers .cm-gutterElement { padding:0 2px 0 2px; }
+  }
+  #editor .cm-activeLine { background:var(--gx-accent); }
+  #editor .cm-activeLineGutter { background:var(--gx-accent); }
+  #editor .cm-tooltip { max-width:90vw; }
+</style>
+</head>
+<body>
+<div id="editor"></div>
+<script src="editor.bundle.js"></script>
+<!-- Stable editor API for the native side and the extension platform (GxEditor). -->
+<script src="editor-gx.js"></script>
+<script>
+  // Bridge for the Android side (hardware keyboard / command palette).
+  // Dispatching a real keydown on CodeMirror's content lets its own keymap run the
+  // command (undo, redo, ...), so we never have to reimplement editor behaviour here.
+  window.gxKey = function (key, ctrl, alt, shift) {
+    var target = document.querySelector("#editor .cm-content") || document.body;
+    var event = new KeyboardEvent("keydown", {
+      key: key,
+      ctrlKey: !!ctrl,
+      altKey: !!alt,
+      shiftKey: !!shift,
+      bubbles: true,
+      cancelable: true
+    });
+    target.dispatchEvent(event);
+  };
+
+  // Browsers fire "historyUndo"/"historyRedo" for Ctrl+Z and for the undo button of some
+  // soft keyboards. Left alone, Chromium edits the contenteditable behind CodeMirror's
+  // back and the document state breaks; send it through CodeMirror's history instead.
+  document.addEventListener("beforeinput", function (event) {
+    if (event.inputType === "historyUndo" || event.inputType === "historyRedo") {
+      event.preventDefault();
+      window.gxKey(event.inputType === "historyUndo" ? "z" : "y", true, false, false);
+    }
+  }, true);
+</script>
+</body>
+</html>

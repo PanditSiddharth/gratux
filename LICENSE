@@ -1,0 +1,27 @@
+Gratux Proprietary License
+
+Copyright (c) 2026 PanditSiddharth. All rights reserved.
+
+This software, including its source code, binaries, documentation and
+associated assets (the "Software"), is proprietary. No license or right is
+granted to you except as expressly stated in a separate written agreement with
+the copyright holder, or in the terms under which the Software is distributed
+to you (for example the Google Play Store terms for the Gratux app).
+
+Unless you have such a written permission, you may not copy, modify, merge,
+publish, distribute, sublicense, sell, reverse engineer or create derivative
+works of the Software.
+
+Third-party components. The Software includes or downloads third-party
+components, including the Termux terminal libraries and packages installed by
+the Linux bootstrap. Those components are not covered by this license. Each
+remains under its own license and copyright notices; see
+THIRD_PARTY_NOTICES.md. Nothing in this file restricts rights that those
+licenses grant you for those components.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

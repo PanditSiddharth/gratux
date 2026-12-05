@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gratux Documentation</title>
+<style>
+  @page { size: A4; margin: 15mm 14mm 16mm 14mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "DejaVu Sans", "Liberation Sans", "Noto Sans", sans-serif;
+    font-size: 10pt; line-height: 1.45; color: #1d1f23;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  a { color: #0b5cad; text-decoration: none; }
+
+  /* ---------- cover ---------- */
+  .cover { height: 252mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover .band { background: #11161d; color: #e8edf3; padding: 26mm 18mm 16mm; border-radius: 3mm; }
+  .cover .kicker { font-size: 9pt; letter-spacing: 2.6pt; text-transform: uppercase; color: #7fd1c1; margin: 0 0 8mm; }
+  .cover h1 { font-size: 46pt; margin: 0; letter-spacing: -1pt; line-height: 1; }
+  .cover .sub { font-size: 15pt; margin: 6mm 0 0; color: #b9c6d4; font-weight: normal; }
+  .cover .rule { width: 34mm; height: 1.4mm; background: #2fbfa6; margin: 9mm 0 0; }
+  .cover .meta { display: flex; justify-content: space-between; font-size: 9pt; color: #4a5563; padding: 0 2mm; }
+  .cover .meta b { color: #1d1f23; }
+  .cover .note {
+    background: #f2f5f8; border-left: 1.2mm solid #2fbfa6; padding: 5mm 6mm;
+    font-size: 8.6pt; color: #3c4654; border-radius: 0 2mm 2mm 0;
+  }
+  .cover .glance { display: flex; gap: 6mm; padding: 0 2mm; }
+  .cover .glance > div { flex: 1; border-top: 0.7mm solid #2fbfa6; padding-top: 3.5mm; }
+  .cover .glance b { display: block; font-size: 10.5pt; color: #11161d; margin-bottom: 1.4mm; }
+  .cover .glance span { font-size: 8.8pt; color: #4a5563; line-height: 1.4; }
+
+  /* ---------- headings ---------- */
+  h1.sec {
+    font-size: 17pt; margin: 0 0 5mm; padding: 0 0 2mm 3mm;
+    border-left: 1.6mm solid #2fbfa6; line-height: 1.15; break-after: avoid;
+  }
+  h2 { font-size: 12.2pt; margin: 7mm 0 2.2mm; color: #11161d; break-after: avoid; }
+  h3 { font-size: 10.4pt; margin: 5mm 0 1.6mm; color: #24303d; break-after: avoid; }
+  p { margin: 0 0 2.6mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 5.5mm; }
+  li { margin: 0 0 1.1mm; }
+  .muted { color: #5b6673; }
+  .small { font-size: 8.6pt; }
+  .page-break { break-before: page; }
+  .keep { break-inside: avoid; }
+
+  /* ---------- toc ---------- */
+  .toc { margin: 0; padding: 0; list-style: none; }
+  .toc li { margin: 0 0 2mm; font-size: 10pt; }
+  .toc li .n { display: inline-block; width: 9mm; color: #2fbfa6; font-weight: bold; }
+  .toc li.sub { margin-left: 9mm; font-size: 9pt; color: #4a5563; }
+
+  /* ---------- code ---------- */
+  code, pre, .mono { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; }
+  code { background: #eef1f5; padding: 0.4mm 1.2mm; border-radius: 1mm; font-size: 8.7pt; }
+  pre {
+    background: #f4f6f8; border-left: 1mm solid #9fb3c8; border-radius: 0 1.5mm 1.5mm 0;
+    padding: 2.6mm 3.2mm; margin: 0 0 3mm; font-size: 8.1pt; line-height: 1.35;
+    overflow-wrap: break-word; white-space: pre-wrap; break-inside: avoid;
+  }
+  pre code { background: none; padding: 0; font-size: inherit; }
+
+  /* ---------- tables ---------- */
+  table { width: 100%; border-collapse: collapse; margin: 0 0 4mm; font-size: 8.6pt; }
+  th, td { border: 0.25mm solid #d6dde4; padding: 1.7mm 2.2mm; text-align: left; vertical-align: top; }
+  th { background: #edf2f6; font-weight: bold; color: #24303d; }
+  tr { break-inside: avoid; }
+  td code { font-size: 8pt; }
+
+  /* ---------- callouts ---------- */
+  .note, .warn, .tip {
+    padding: 3mm 4mm; margin: 0 0 3.5mm; border-radius: 0 1.5mm 1.5mm 0;
+    font-size: 9pt; break-inside: avoid;
+  }
+  .note { background: #eef6f4; border-left: 1.2mm solid #2fbfa6; }
+  .warn { background: #fdf3e7; border-left: 1.2mm solid #d98a28; }
+  .tip  { background: #eef3fa; border-left: 1.2mm solid #5b8cc8; }
+
+  .fig { background: #f8fafb; border: 0.25mm solid #e1e7ec; padding: 3mm; border-radius: 2mm; margin: 0 0 4mm; }
+  .cap { font-size: 8pt; color: #67727f; margin-top: 1.5mm; text-align: center; }
+  .chip { display: inline-block; background: #e8f6f2; color: #12695a;
+          border: 0.25mm solid #bfe5dc; border-radius: 6mm; padding: 0.4mm 2mm; font-size: 8pt; }
+</style>
+</head>
+<body>
+
+<!-- ============================ COVER ============================ -->
+<section class="cover">
+  <div class="band">
+    <p class="kicker">Documentation &middot; Version 0.1.0</p>
+    <h1>Gratux</h1>
+    <p class="sub">A mobile IDE with a real Linux userland inside an Android app</p>
+    <div class="rule"></div>
+  </div>
+  <div class="glance">
+    <div>
+      <b>Linux userland</b>
+      <span>Official Termux bootstrap, real PTY terminals, the <i>sid</i> package manager.</span>
+    </div>
+    <div>
+      <b>Editor</b>
+      <span>CodeMirror 6 with LSP, inline AI completion and VS Code-like shortcuts.</span>
+    </div>
+    <div>
+      <b>AI and git</b>
+      <span>15 AI providers with an acting agent, plus a source-control panel.</span>
+    </div>
+  </div>
+  <div>
+    <div class="note">
+      This guide describes how Gratux works, how to use it, how to build it and how to fix the
+      problems that Android causes for Linux tools. It is written from the current source tree
+      and matches the state of 1 December 2026.
+    </div>
+    <div class="meta">
+      <span><b>App id</b> &nbsp;com.gratux</span>
+      <span><b>Min / target SDK</b> &nbsp;26 / 28</span>
+      <span><b>Date</b> &nbsp;1 December 2026</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ TOC ============================ -->
+<section class="page-break">
+  <h1 class="sec">Contents</h1>
+  <ul class="toc">
+    <li><span class="n">1</span><a href="#s1">Introduction and feature overview</a></li>
+    <li><span class="n">2</span><a href="#s2">How Gratux works</a></li>
+    <li class="sub"><a href="#s2-1">2.1 The Termux bootstrap</a></li>
+    <li class="sub"><a href="#s2-2">2.2 The same-length prefix trick</a></li>
+    <li class="sub"><a href="#s2-3">2.3 Runtime environment</a></li>
+    <li class="sub"><a href="#s2-4">2.4 Package manager: sid</a></li>
+    <li class="sub"><a href="#s2-5">2.5 Node.js and web tooling</a></li>
+    <li class="sub"><a href="#s2-6">2.6 Editor, terminal and AI</a></li>
+    <li class="sub"><a href="#s2-7">2.7 Session persistence</a></li>
+    <li><span class="n">3</span><a href="#s3">Using Gratux</a></li>
+    <li><span class="n">4</span><a href="#s4">Building from source</a></li>
+    <li><span class="n">5</span><a href="#s5">Repository layout</a></li>
+    <li><span class="n">6</span><a href="#s6">Troubleshooting and known issues</a></li>
+    <li><span class="n">7</span><a href="#s7">Limitations and unverified areas</a></li>
+    <li><span class="n">8</span><a href="#s8">Recent changes</a></li>
+    <li><span class="n">A</span><a href="#sa">Command cheat sheet</a></li>
+    <li><span class="n">B</span><a href="#sb">Important paths and settings</a></li>
+  </ul>
+
+  <h2>What you need</h2>
+  <table>
+    <tr><th style="width:32%">Requirement</th><th>Details</th></tr>
+    <tr><td>Android device</td><td>Android 8.0 (API 26) or newer; arm64, arm, x86_64 or x86.</td></tr>
+    <tr><td>Free storage</td><td>About 300&ndash;600&nbsp;MB for the app plus the base Linux environment; language toolchains add more.</td></tr>
+    <tr><td>Network</td><td>Needed once at first start to download the Termux bootstrap, and for <code>sid install</code>.</td></tr>
+    <tr><td>Installation</td><td>The APK is sideloaded. It is not published on Google Play because it targets Android API 28 on purpose (see section 2.2).</td></tr>
+  </table>
+</section>
+
+<!-- ============================ 1. INTRO ============================ -->
+<section class="page-break">
+  <h1 class="sec" id="s1">1. Introduction and feature overview</h1>
+
+  <p>Gratux is an Android application that behaves like a small IDE with a complete Linux
+  userland inside it. It builds on the work of Termux: the official Termux bootstrap archive
+  (bash, coreutils, dpkg-deb, curl, ...) is installed into the app's own private storage, and
+  programs are started through the Termux terminal libraries. On top of that Gratux adds an
+  editor, a file explorer, a git panel, a package manager, language servers, an extension
+  system and an AI assistant/agent.</p>
+
+  <p>The goal is simple: install and run any common language &mdash; Node.js, Python, Go, Rust,
+  Ruby, PHP, Java, C/C++ &mdash; on a phone, with an editor, a terminal and an AI in the same
+  app, without root and without a PC.</p>
+
+  <h2>Feature overview</h2>
+  <table>
+    <tr><th style="width:24%">Area</th><th>What it does</th></tr>
+    <tr><td>Linux userland</td><td>Official Termux bootstrap installed at <code>/data/data/com.gratux/files/usr</code>; real PTY terminals via the Termux terminal libraries.</td></tr>
+    <tr><td>Package manager</td><td><code>sid</code> (alias <code>pkg</code>) installs from the official Termux apt repositories with dependency resolution, SHA-256 verification and path relocation.</td></tr>
+    <tr><td>Editor</td><td>CodeMirror 6 in a WebView: syntax highlighting, language modes, inline AI completion, LSP diagnostics, VS Code-like shortcuts.</td></tr>
+    <tr><td>Terminal</td><td>Multiple tabs, extra keys row (ESC, TAB, CTRL, ALT, arrows, HOME/END, PGUP/PGDN), font size control, full-screen mode.</td></tr>
+    <tr><td>Files</td><td>Explorer for the app workspace and, with "All files access", for shared storage.</td></tr>
+    <tr><td>Git</td><td>Source-control panel that drives the real <code>git</code> binary inside the prefix.</td></tr>
+    <tr><td>Packages UI</td><td>Search, install and remove packages from inside the app (the same engine as <code>sid</code>).</td></tr>
+    <tr><td>Languages</td><td>Language servers (LSP) and "Run" mappings for JS/TS, Python, Ruby, PHP, Go, Rust, Java, Kotlin, C/C++, Perl, Lua, shell.</td></tr>
+    <tr><td>Extensions</td><td>Bundled themes, snippet packs and command packs, plus user extensions.</td></tr>
+    <tr><td>AI</td><td>Chat and an agent that can read files, write files and run commands (with approval). 15 providers including Ollama and LM Studio.</td></tr>
+    <tr><td>Persistence</td><td>Rotation does not reset the IDE; going to the browser keeps the shell and dev server alive; file/folder/panels are restored.</td></tr>
+  </table>
+
+  <div class="tip">
+    <b>First time?</b> Section 3 walks through the first start, and section 6 explains what to do
+    when a language or a dev server misbehaves on Android.
+  </div>
+</section>
+
+<!-- ============================ 2. HOW IT WORKS ============================ -->
+<section class="page-break">
+  <h1 class="sec" id="s2">2. How Gratux works</h1>
+
+  <h2>Layers</h2>
+  <div class="fig">
+<pre>  Compose UI  (ui/)          Editor, Terminal, Explorer, Git, Packages, AI, Extensions
+        |
+  State / logic              EditorState, AiChatState, LspManager, AiSettings
+        |
+  Linux layer (linux/)       TermuxEnv, BootstrapInstaller, PackageManager, Shell,
+                             Workspace, ExtensionManager, RunConfig
+        |
+  Native PTY (terminal/)     Termux terminal-emulator/view  +  libtermux.so
+        |
+  Android                    app-private storage, foreground service, WebView</pre>
+    <div class="cap">Gratux is a single Android module; the "layers" are packages, not separate builds.</div>
+  </div>
+
+  <h2 id="s2-1">2.1 The Termux bootstrap</h2>
+  <p>On first start <code>BootstrapInstaller</code> downloads an archive from the official
+  Termux package releases and unpacks it into the app's private folder:</p>
+  <pre><code>https://github.com/termux/termux-packages/releases/download/&lt;release&gt;/bootstrap-&lt;arch&gt;.zip
+release: bootstrap-2026.11.29-r1+apt.android-7      (pinned)</code></pre>
+  <ul>
+    <li>The architecture is chosen from the primary ABI: <code>arm64-v8a &rarr; aarch64</code>,
+      <code>armeabi-v7a/armeabi &rarr; arm</code>, <code>x86_64</code>, <code>x86 &rarr; i686</code>.</li>
+    <li>Symlinks listed in <code>SYMLINKS.txt</code> are recreated with <code>Os.symlink</code>.</li>
+    <li>Termux paths are rewritten (next section), then the app installs its own scripts:
+      <code>sid</code>, <code>gratux</code>/<code>code</code>/<code>open</code>,
+      <code>gratux-doctor</code>, the npm/npx wrappers and
+      <code>etc/profile.d/00-gratux.sh</code>.</li>
+    <li><code>ensureRuntimeScripts()</code> refreshes those scripts on every app upgrade, so a
+      new APK always ships the current <code>sid</code> and <code>doctor</code>.</li>
+    <li>Termux's <code>apt</code>, <code>apt-get</code> and <code>apt-cache</code> are replaced
+      by stubs that point to <code>sid</code>: apt's compiled-in database paths cannot be
+      relocated, so running real apt would corrupt the prefix.</li>
+  </ul>
+
+  <h2 id="s2-2">2.2 The same-length prefix trick</h2>
+  <p>Termux binaries have the prefix <code>/data/data/com.termux/files/usr</code> compiled in.
+  Gratux runs from <code>/data/data/com.gratux/...</code>. Both package names have exactly
+  <b>10 characters</b>, so the old path can be replaced by the new one <b>in place, byte for
+  byte</b>, inside ELF binaries, scripts, symlinks and config files. File sizes and offsets do
+  not change, so executables and <code>.pyc</code> files stay valid.</p>
+
+  <table>
+    <tr><th style="width:34%">Where patching happens</th><th>What it does</th></tr>
+    <tr><td><code>BootstrapInstaller.patchPrefix()</code></td><td>Patches the whole prefix after extraction and writes the marker <code>usr/var/lib/gratux/.binpatched</code> (contains the new data path).</td></tr>
+    <tr><td><code>sid.sh</code> &mdash; <code>relocate_tree()</code></td><td>Does the same for every installed package; reads the marker to choose binary patching or text-only relocation.</td></tr>
+    <tr><td><code>TermuxEnv.canPatchBinaries</code></td><td>True only when the app id has the same length and the files dir is the <code>/data/data/...</code> alias.</td></tr>
+  </table>
+
+  <div class="warn">
+    <b>Rules that follow from this design.</b>
+    <ul>
+      <li>Never write the literal <code>/data/data/com.termux</code> into a file that gets
+        patched, unless you want it rewritten. <code>sid.sh</code> builds it as
+        <code>"/data/data/com.""termux"</code> on purpose.</li>
+      <li>Gratux's own scripts live in <code>usr/libexec/gratux</code> and
+        <code>usr/var/lib/gratux</code>, which <code>patchPrefix</code> skips.</li>
+      <li>The application id must keep a 10-character name; a different id falls back to
+        text-only relocation (works for scripts, not for binaries).</li>
+      <li><code>targetSdk</code> is intentionally <b>28</b>. On API 29+ Android blocks
+        <code>exec()</code> of files in app data (W^X), which the Linux userland needs. That is
+        also why the APK cannot be published on Google Play as-is.</li>
+    </ul>
+  </div>
+
+  <h2 id="s2-3">2.3 Runtime environment</h2>
+  <p>Every process (terminal, editor LSP, AI tools, package scripts) receives the environment
+  built by <code>TermuxEnv.environment()</code>:</p>
+  <table>
+    <tr><th style="width:34%">Variable</th><th>Purpose</th></tr>
+    <tr><td><code>PREFIX</code>, <code>TERMUX__PREFIX</code></td><td>The Linux prefix (<code>.../files/usr</code>).</td></tr>
+    <tr><td><code>HOME</code>, <code>TMPDIR</code>, <code>PATH</code></td><td>Home, temp dir and PATH including the prefix bin and the pip/go/cargo/composer user bin dirs.</td></tr>
+    <tr><td><code>SSL_CERT_FILE</code>, <code>CURL_CA_BUNDLE</code>, <code>REQUESTS_CA_BUNDLE</code>, <code>PIP_CERT</code>, <code>GIT_SSL_CAINFO</code>, <code>NODE_EXTRA_CA_CERTS</code></td><td>Point every TLS stack at the prefix certificate bundle (Android has none at the usual paths).</td></tr>
+    <tr><td><code>GIT_EXEC_PATH</code>, <code>GIT_TEMPLATE_DIR</code>, <code>OPENSSL_CONF</code>, <code>TERMINFO</code>, <code>PKG_CONFIG_*</code></td><td>Compiled-in paths that must match the Gratux prefix.</td></tr>
+    <tr><td><code>NODE_OPTIONS</code></td><td><code>--require node-shim.js</code>: fixes Node's compiled shell path and the <code>os</code> module on Android.</td></tr>
+    <tr><td><code>npm_config_script_shell</code></td><td>Script shell that rewrites <code>#!/usr/bin/env node</code> shebangs before running them.</td></tr>
+    <tr><td><code>ANDROID_API_LEVEL</code>, <code>GYP_DEFINES</code></td><td>Needed by Rust/maturin and node-gyp builds.</td></tr>
+    <tr><td><code>GRATUX_OPEN_FILE</code></td><td>Request file used by <code>code &lt;file&gt;</code> to open a file in the IDE.</td></tr>
+    <tr><td><code>LD_PRELOAD</code></td><td>termux-exec, but only after a start-up self test passes (it makes <code>#!/usr/bin/env x</code> scripts work).</td></tr>
+  </table>
+</section>
+
+<!-- ============================ 2.4 ============================ -->
+<section>
+  <h2 id="s2-4">2.4 Package manager: sid</h2>
+  <p><code>sid</code> is a bash package manager that speaks directly to the official Termux apt
+  repositories listed in <code>$PREFIX/etc/apt/sources.list</code> (and
+  <code>sources.list.d/*.list</code>). It does not use apt; it downloads the <code>Packages</code>
+  indexes, builds its own database, resolves dependencies, downloads <code>.deb</code> files,
+  verifies SHA-256, extracts them with <code>dpkg-deb</code>, relocates the paths and runs the
+  package's <code>postinst</code>.</p>
+
+  <table>
+    <tr><th style="width:28%">Command</th><th>Description</th></tr>
+    <tr><td><code>sid update</code></td><td>Refresh package indexes. Also done automatically by install when indexes are stale.</td></tr>
+    <tr><td><code>sid install &lt;pkg...&gt;</code></td><td>Install packages and their dependencies. <code>nodejs</code> pulls in <code>npm</code>, <code>python</code> pulls in <code>python-pip</code>.</td></tr>
+    <tr><td><code>sid uninstall [--force] &lt;pkg...&gt;</code></td><td>Remove packages. Refuses base-system packages and packages other installed packages need.</td></tr>
+    <tr><td><code>sid upgrade</code></td><td>Upgrade every installed package.</td></tr>
+    <tr><td><code>sid search &lt;query&gt;</code></td><td>Search available packages.</td></tr>
+    <tr><td><code>sid show &lt;pkg&gt;</code></td><td>Version, size, dependencies and description.</td></tr>
+    <tr><td><code>sid list-installed</code></td><td>Packages installed by sid.</td></tr>
+    <tr><td><code>sid files &lt;pkg&gt;</code></td><td>Files owned by a package.</td></tr>
+    <tr><td><code>sid clean</code></td><td>Delete cached <code>.deb</code> files.</td></tr>
+  </table>
+
+  <h3>State and safety</h3>
+  <p>State lives in <code>$PREFIX/var/lib/gratux/</code>: <code>installed/</code>,
+  <code>control/</code>, <code>cache/</code>, <code>lists/</code> and the package databases.
+  Safety rules that are enforced by the script:</p>
+  <ul>
+    <li><b>Base-system protection:</b> the <code>ESSENTIAL</code> set and its full dependency
+      closure cannot be uninstalled.</li>
+    <li><b>Reverse dependencies:</b> a package needed by another sid-installed package is
+      refused; <code>sid uninstall --force</code> overrides only this check.</li>
+    <li><b>Path guard:</b> <code>.files</code> entries with <code>..</code> or absolute paths
+      are ignored.</li>
+    <li><b>No folder wipes:</b> uninstall removes files only; shared folders such as
+      <code>bin/</code> and <code>lib/</code> are removed with <code>rmdir</code>, i.e. only
+      when empty.</li>
+  </ul>
+
+  <div class="note">
+    Bootstrap packages are not recorded in <code>installed/</code>, so a dependency that is
+    already part of the bootstrap may be downloaded again on first use. That is slow but safe.
+  </div>
+
+  <h2 id="s2-5">2.5 Node.js and web tooling</h2>
+  <p>Android breaks several assumptions of the JavaScript toolchain. Gratux repairs them:</p>
+  <table>
+    <tr><th style="width:34%">Problem</th><th>Fix</th></tr>
+    <tr><td>Node has <code>/data/data/com.termux/.../sh</code> compiled in; <code>child_process</code> fails</td><td><code>node-shim.js</code> is preloaded with <code>NODE_OPTIONS=--require</code>.</td></tr>
+    <tr><td>No <code>/usr/bin/env</code>, so npm bins with <code>#!/usr/bin/env node</code> fail</td><td>The <code>npm</code>/<code>npx</code> wrappers and <code>npm-shell.sh</code> rewrite those shebangs; npm's <code>bin-links/fix-bin.js</code> is patched so linking does it too.</td></tr>
+    <tr><td><code>os.networkInterfaces()</code>/<code>os.cpus()</code> return nothing useful</td><td>Provided by the same node shim.</td></tr>
+    <tr><td>Turbopack/SWC have no Android native binary</td><td><code>gratux-doctor --fix</code> forces <code>next dev/build --webpack</code>; Next uses its wasm SWC build.</td></tr>
+    <tr><td><code>@rollup/rollup-android-arm64</code> missing or unloadable</td><td>Override to <code>@rollup/wasm-node</code>.</td></tr>
+    <tr><td><code>sharp</code> has no Android binary</td><td>Install <code>@img/sharp-wasm32</code>.</td></tr>
+    <tr><td>Tailwind CSS v4 engine (Rust "oxide") does not load</td><td>Install the WebAssembly fallback <code>@tailwindcss/oxide-wasm32-wasi</code>.</td></tr>
+    <tr><td>Next.js 16 blocks <code>/_next</code> requests from LAN origins</td><td>Add <code>allowedDevOrigins</code> (localhost, <code>*.local</code>, private LAN ranges, current IPv4s).</td></tr>
+    <tr><td>watchpack prints EACCES for <code>/</code>, <code>/data</code>, <code>/data/data</code></td><td><code>webpack()</code> hook ignores exactly those three paths; the rest of the project is still watched.</td></tr>
+  </table>
+  <p class="small muted">Details and the exact snippets are in section 6.5.</p>
+</section>
+
+<!-- ============================ 2.6 ============================ -->
+<section>
+  <h2 id="s2-6">2.6 Editor, terminal and AI</h2>
+
+  <h3>Editor</h3>
+  <p>The editor is CodeMirror 6 running in a WebView (<code>assets/editor.html</code> plus the
+  pre-built <code>assets/editor.bundle.js</code>). The native side talks to it over
+  <code>evaluateJavascript</code> and a JavaScript interface. Features: syntax modes per
+  language, LSP diagnostics/hover/completion, inline AI completion, compact line numbers, and a
+  bridge for undo/redo.</p>
+  <ul>
+    <li><b>Compact gutter:</b> CodeMirror's default gutter is at least 20px wide plus padding.
+      Gratux uses 10px digits, 3px padding (2px on phones) and keeps the gutter line height in
+      sync with the content.</li>
+    <li><b>Undo/redo bridge:</b> hardware <code>Ctrl+Z</code>/<code>Ctrl+Y</code> are handled
+      natively while the editor has focus, then replayed in the page as a synthetic keydown on
+      <code>.cm-content</code> (<code>gxKey()</code>) so CodeMirror's own undo history runs.
+      Chromium's own contenteditable undo would desync the document; <code>beforeinput</code>
+      events <code>historyUndo</code>/<code>historyRedo</code> are redirected the same way.
+      The same commands exist as toolbar buttons and in the command palette.</li>
+    <li><b>Only one editor exists at a time;</b> a weak reference in
+      <code>ui/EditorBridge.kt</code> keeps a destroyed WebView from leaking.</li>
+  </ul>
+
+  <h3>Terminal</h3>
+  <p>Terminals are real PTYs created through the Termux <code>terminal-emulator</code> library
+  (<code>libtermux.so</code>). The panel supports multiple tabs, font size changes, restart,
+  clear and a full-screen mode. Because phone keyboards lack keys that shells need, a scrollable
+  extra-keys row provides ESC, TAB, CTRL, ALT, arrow keys, HOME, END, PGUP, PGDN and common
+  punctuation, with sticky CTRL/ALT.</p>
+
+  <h3>Run button</h3>
+  <p>The Run button maps the file extension to a command, executed in the terminal. Compiled
+  output goes to <code>$TMPDIR</code> because Android cannot execute files on shared storage.</p>
+  <table>
+    <tr><th style="width:20%">Extension</th><th>Command</th><th style="width:24%">Needs</th></tr>
+    <tr><td>js, mjs, cjs, ts</td><td><code>node &lt;file&gt;</code></td><td><code>nodejs</code></td></tr>
+    <tr><td>tsx</td><td><code>npx -y tsx &lt;file&gt;</code></td><td><code>nodejs</code></td></tr>
+    <tr><td>py</td><td><code>python &lt;file&gt;</code></td><td><code>python</code></td></tr>
+    <tr><td>sh, bash</td><td><code>bash &lt;file&gt;</code></td><td>(bootstrap)</td></tr>
+    <tr><td>rb / php / pl</td><td>ruby / php / perl</td><td><code>ruby</code>, <code>php</code>, <code>perl</code></td></tr>
+    <tr><td>go</td><td><code>go run &lt;file&gt;</code></td><td><code>golang</code></td></tr>
+    <tr><td>lua</td><td>lua or lua5.4</td><td><code>lua54</code></td></tr>
+    <tr><td>rs</td><td><code>rustc ... -o $TMPDIR/run-...</code></td><td><code>rust</code></td></tr>
+    <tr><td>java</td><td><code>javac</code> then <code>java</code></td><td><code>openjdk-21</code></td></tr>
+    <tr><td>c / cc, cpp, cxx</td><td><code>cc</code> / <code>c++</code> into <code>$TMPDIR</code></td><td><code>clang</code></td></tr>
+    <tr><td>kt / kts</td><td><code>kotlinc</code> (jar or script)</td><td><code>kotlin</code></td></tr>
+  </table>
+
+  <h3>AI assistant</h3>
+  <p>AI has two modes. <b>Chat</b> answers questions about the open code. <b>Agent</b> can act:
+  it uses a provider-independent text protocol (a fenced <code>tool</code> JSON block) to read
+  files, write files and run commands. Writes and commands require user approval unless
+  auto-approve is enabled. Inline completion is a separate, cheaper request.</p>
+  <p>Supported providers: Anthropic, OpenAI, Google Gemini, xAI, DeepSeek, Mistral/Codestral,
+  Groq, Cerebras, OpenRouter, Together, Fireworks, Perplexity, Ollama (local), LM Studio (LAN)
+  and any custom OpenAI-compatible endpoint.</p>
+
+  <div class="note">
+    Local servers are plain HTTP. <code>android:usesCleartextTraffic="true"</code> is set because
+    targetSdk 28 blocks cleartext HTTP by default, which used to break
+    <code>http://127.0.0.1:11434</code> (Ollama) with "Cleartext HTTP traffic not permitted".
+  </div>
+
+  <h2 id="s2-7">2.7 Session persistence</h2>
+  <p>Three mechanisms keep the IDE from resetting:</p>
+  <ul>
+    <li><b>Rotation / split screen:</b> <code>MainActivity</code> declares
+      <code>configChanges</code> (orientation, screen size, density, font scale, keyboard,
+      uiMode, ...), so the activity &mdash; and with it the WebView editor and the PTY sessions
+      &mdash; is not recreated.</li>
+    <li><b>Backgrounding:</b> in <code>onStop</code>, if a shell is still running,
+      <code>KeepAliveService</code> is started. It is a foreground service (low-importance
+      notification "Gratux is running") that makes the process important enough to survive
+      while the user is in the browser looking at a dev server. It is stopped in
+      <code>onStart</code>/<code>onDestroy</code>.</li>
+    <li><b>UI state:</b> <code>MainScreen</code> stores the last file, workspace root, panel
+      visibility and terminal height in the <code>gratux_ui</code> SharedPreferences and
+      restores them. After a real process death the shell is new; the app says so and asks the
+      user to start the dev server again. Unsaved edits are saved silently in
+      <code>onStop</code> (<code>IdeShortcuts.autosave()</code>).</li>
+  </ul>
+</section>
+
+<!-- ============================ 3. USING ============================ -->
+<section class="page-break">
+  <h1 class="sec" id="s3">3. Using Gratux</h1>
+
+  <h2>3.1 First start</h2>
+  <ol>
+    <li>Open the app. The setup screen downloads and installs the Termux bootstrap. Keep the
+      app in the foreground and the network on.</li>
+    <li>When setup finishes you land in the IDE: file explorer on the left (or in a sheet on a
+      phone), editor in the middle, terminal at the bottom.</li>
+    <li>The default workspace is <code>/data/data/com.gratux/files/workspace</code>. To open
+      folders on shared storage, grant "All files access" when asked (Settings &rarr; Special
+      access &rarr; All files access).</li>
+  </ol>
+
+  <h2>3.2 Opening files and folders</h2>
+  <ul>
+    <li>Tap a file in the explorer.</li>
+    <li>Or type in the terminal: <code>code .</code>, <code>code app.py</code>,
+      <code>code src/index.ts</code>. The IDE watches one request file, so this works from any
+      terminal tab, including inside <code>npm run</code> scripts.</li>
+    <li><code>gratux</code>, <code>code</code> and <code>open</code> are the same command.
+      Flags such as <code>-r</code>, <code>-n</code>, <code>-g</code>,
+      <code>--reuse-window</code> are accepted and ignored; a <code>file:12</code> suffix is
+      stripped.</li>
+  </ul>
+
+  <h2>3.3 Keyboard shortcuts</h2>
+  <table>
+    <tr><th style="width:38%">Shortcut</th><th>Action</th></tr>
+    <tr><td><code>Ctrl+S</code></td><td>Save the current file (works whichever view has focus).</td></tr>
+    <tr><td><code>Ctrl+Shift+P</code></td><td>Command palette.</td></tr>
+    <tr><td><code>Ctrl+Shift+E</code></td><td>Toggle the explorer.</td></tr>
+    <tr><td><code>Ctrl+`</code></td><td>Toggle the terminal.</td></tr>
+    <tr><td><code>Ctrl+Z</code> / <code>Ctrl+Y</code> / <code>Ctrl+Shift+Z</code></td><td>Undo / redo, <b>only while the editor has focus</b>; in the terminal these keys go to the shell.</td></tr>
+  </table>
+  <p>Without a hardware keyboard, the command palette offers Save, Undo, Redo, Run current file,
+  panel toggles, new/close terminal, open folder, package manager, source control, extensions
+  and language servers.</p>
+
+  <h2>3.4 Installing languages</h2>
+<pre><code>sid update
+sid install nodejs          # node, npm, npx
+sid install python          # python, pip
+sid install golang rust ruby php openjdk-21 kotlin clang make pkg-config</code></pre>
+  <p>Verify the result with <code>gratux-doctor</code>. It checks the environment, the installed
+  languages, known language problems and the Node.js toolchain. <code>gratux-doctor --fix</code>
+  repairs what it can (section 6).</p>
+
+  <h2>3.5 Running a dev server and opening it</h2>
+  <ol>
+    <li>Run the server in a terminal, for example <code>npm run dev</code> or
+      <code>python -m http.server 8000</code>.</li>
+    <li>Open <code>http://localhost:3000</code> (or the printed port) in the phone's browser.</li>
+    <li>Switch back to Gratux: the foreground service kept the shell (and the server) alive.</li>
+  </ol>
+  <div class="tip">
+    Opening the server through the phone's LAN address (<code>http://192.168.x.x:3000</code>)
+    needs <code>allowedDevOrigins</code> on Next.js 16; run <code>gratux-doctor --fix</code> in
+    the project and restart the server.
+  </div>
+
+  <h2>3.6 AI setup</h2>
+  <ol>
+    <li>Open the AI panel &rarr; settings &rarr; choose a provider and paste the API key, or pick
+      Ollama/LM Studio for a local model.</li>
+    <li>For a local server use the full URL, e.g. <code>http://127.0.0.1:11434</code> (Ollama)
+      or <code>http://192.168.1.5:1234</code> (LM Studio on a PC).</li>
+    <li>Choose chat or agent mode. Agent commands and file writes ask for approval unless
+      auto-approve is on.</li>
+  </ol>
+</section>
+
+<!-- ============================ 4. BUILD ============================ -->
+<section class="page-break">
+  <h1 class="sec" id="s4">4. Building from source</h1>
+
+  <h2>Prerequisites</h2>
+  <table>
+    <tr><th style="width:32%">Tool</th><th>Version used by the project</th></tr>
+    <tr><td>JDK</td><td>17 (source/target compatibility 17, <code>jvmTarget 17</code>)</td></tr>
+    <tr><td>Android SDK platform</td><td><code>android-35</code> (<code>compileSdk = 35</code>)</td></tr>
+    <tr><td>Android build tools</td><td><code>34.0.0</code></td></tr>
+    <tr><td>Gradle</td><td>8.10.2 (wrapper included)</td></tr>
+    <tr><td>Kotlin / Compose</td><td>Compose BOM 2024.10.01, Material 3, icons-extended</td></tr>
+  </table>
+
+  <p>Point Gradle at the SDK, either with <code>ANDROID_HOME</code> or with
+  <code>local.properties</code>:</p>
+<pre><code># local.properties
+sdk.dir=/path/to/android-sdk</code></pre>
+
+  <h2>Build</h2>
+<pre><code>./gradlew :app:assembleDebug
+# offline build (all dependencies already cached):
+./gradlew :app:assembleDebug --offline
+
+# output:
+app/build/outputs/apk/debug/app-debug.apk</code></pre>
+
+  <ul>
+    <li>The debug APK installs with <code>adb install -r app-debug.apk</code>.</li>
+    <li>The release build is intentionally signed with the debug key so the APK installs
+      directly. Replace <code>signingConfig</code> with a real keystore before distributing.</li>
+    <li>Lint disables <code>ExpiredTargetSdkVersion</code>; the warning is expected because
+      targetSdk 28 is a functional requirement (section 2.2).</li>
+    <li>Native <code>libtermux.so</code> from the Termux libraries must be kept; without it PTY
+      creation fails.</li>
+  </ul>
+
+  <h2>Termux dependencies</h2>
+<pre><code>implementation("com.github.termux.termux-app:terminal-view:v0.118.3")
+implementation("com.github.termux.termux-app:termux-shared:v0.118.3")</code></pre>
+  <p>These are resolved from JitPack. If the build cannot reach JitPack, the dependency cache
+  must already contain them; otherwise the build fails at resolution time.</p>
+</section>
+
+<!-- ============================ 5. LAYOUT ============================ -->
+<section class="page-break">
+  <h1 class="sec" id="s5">5. Repository layout</h1>
+<pre><code>settings.gradle.kts, build.gradle.kts, gradle.properties   Gradle setup
+gradlew, gradle/wrapper/                                   Gradle 8.10.2 wrapper
+rename-package.sh                 one-off script for the com.gratux.app -> com.gratux rename
+docs/                             architecture notes, known issues, this guide
+AGENTS.md                         project context for AI assistants (authoritative)
+
+app/build.gradle.kts              app module (namespace/applicationId com.gratux, targetSdk 28)
+app/src/main/AndroidManifest.xml  MainActivity (configChanges) + GratuxApp + KeepAliveService
+
+app/src/main/assets/
+  sid.sh                  package manager, installed as usr/bin/sid (alias pkg)
+  gratux.sh               "code" / "gratux" / "open" command
+  doctor.sh               "gratux-doctor [--fix]"
+  bashrc.sh, bash_profile.sh, colors.properties   default ~/.bashrc etc. (created once)
+  npm-shell.sh            script shell for npm/npx
+  node-shim.js            NODE_OPTIONS --require shim
+  editor.html             CodeMirror host page + native bridge (gxKey, undo/redo)
+  editor.bundle.js        pre-built CodeMirror 6 bundle
+  bundled-extensions.json themes, snippet packs, command packs
+
+app/src/main/java/com/gratux/
+  GratuxApp.kt, MainActivity.kt
+  linux/      TermuxEnv, BootstrapInstaller, PackageManager, Shell, Workspace,
+              ExtensionManager, RunConfig, Ansi
+  terminal/   TerminalSession, TermuxTerminalSession, AppSessions, KeepAliveService
+  editor/     EditorState, LspClient, LspManager, LanguageExtensions, BundledExtensions
+  ai/         AiChat, AiClient, AiProviders, AiSettings, AiCompletion
+  ui/         MainScreen, SetupScreen, EditorPanel, FileExplorerPanel, GitPanel,
+              TerminalPanel, TermuxTerminalPanel, CommandPalette, PackageManagerScreen,
+              ExtensionsScreen, LanguageServersScreen, AiScreens, CodeMirrorEditor,
+              AnsiText, IdeShortcuts, EditorBridge, Theme
+
+app/src/main/res/drawable/        ic_launcher_foreground.xml, ic_stat_gratux.xml</code></pre>
+</section>
+
+<!-- ============================ 6. TROUBLESHOOTING ============================ -->
+<section class="page-break">
+  <h1 class="sec" id="s6">6. Troubleshooting and known issues</h1>
+
+  <h2>6.1 Start with gratux-doctor</h2>
+  <p>Run it inside the project folder (or anywhere for the environment checks):</p>
+<pre><code>gratux-doctor          # report only
+gratux-doctor --fix    # repair what it can</code></pre>
+  <p>Sections: Environment, Languages, Known language problems, Node.js. Every <code>FAIL</code>
+  line ends with the exact command or doctor flag that fixes it. The script is refreshed on app
+  upgrade.</p>
+
+  <h2>6.2 Handled by the app itself</h2>
+  <table>
+    <tr><th style="width:45%">Problem</th><th>Fix</th></tr>
+    <tr><td>Binaries contain <code>/data/data/com.termux</code></td><td>Rewritten in place to <code>/data/data/com.gratux</code>.</td></tr>
+    <tr><td><code>#!/usr/bin/env x</code> scripts fail</td><td>termux-exec is preloaded after a start-up test.</td></tr>
+    <tr><td>Commands from pip/go/cargo/composer not found</td><td>Their bin dirs are on <code>PATH</code>.</td></tr>
+    <tr><td>Rotation closed the file / reset the terminal</td><td><code>configChanges</code> on <code>MainActivity</code>.</td></tr>
+    <tr><td>Switching apps killed the terminal and <code>npm run dev</code></td><td><code>KeepAliveService</code> foreground service while a shell runs.</td></tr>
+    <tr><td>Ctrl+S / autosave did nothing</td><td><code>IdeShortcuts.handler</code> is registered in <code>IdeScreen</code>.</td></tr>
+    <tr><td>Editor Ctrl+Z / Ctrl+Y broke the document</td><td>Native handling + <code>gxKey()</code> replay; terminal keeps the keys.</td></tr>
+    <tr><td>Local AI server over plain HTTP blocked</td><td><code>android:usesCleartextTraffic="true"</code>.</td></tr>
+    <tr><td><code>sid uninstall</code> deleted shared folders</td><td>Only files are removed; folders only with <code>rmdir</code> when empty.</td></tr>
+  </table>
+
+  <h2>6.3 Fixed by gratux-doctor --fix</h2>
+  <table>
+    <tr><th style="width:45%">Problem</th><th>Fix</th></tr>
+    <tr><td>Go: <code>lookup ... on [::1]:53: connection refused</code></td><td>Creates <code>$PREFIX/etc/resolv.conf</code>.</td></tr>
+    <tr><td>Ruby: nokogiri builds its own libxml2 and fails</td><td><code>bundle config build.nokogiri --use-system-libraries</code>.</td></tr>
+    <tr><td>git: <code>detected dubious ownership</code></td><td>Adds the folder to <code>safe.directory</code>.</td></tr>
+    <tr><td>Gradle: PC-only <code>aapt2</code> downloaded from Maven</td><td><code>android.aapt2FromMavenOverride</code> (needs <code>sid install aapt2</code>).</td></tr>
+    <tr><td>rollup: missing Android binary</td><td>Override to <code>@rollup/wasm-node</code>.</td></tr>
+    <tr><td>sharp: no Android runtime</td><td>Installs <code>@img/sharp-wasm32</code>.</td></tr>
+    <tr><td>Tailwind v4: pages unstyled, engine cannot load</td><td>Installs <code>@tailwindcss/oxide-wasm32-wasi</code> (matching version).</td></tr>
+    <tr><td>Next.js: <code>Cannot find module 'source-map-js'</code></td><td><code>npm install --no-save source-map-js</code>.</td></tr>
+    <tr><td>Next.js: <code>Blocked cross-origin request</code> from the LAN IP</td><td>Adds <code>allowedDevOrigins</code> (see 6.5).</td></tr>
+    <tr><td>Next.js: watchpack EACCES for <code>/</code>, <code>/data</code>, <code>/data/data</code></td><td>Adds a <code>webpack()</code> hook that ignores exactly those paths.</td></tr>
+    <tr><td>Next.js: stale <code>.next</code> after switching to <code>--webpack</code></td><td>Removes <code>.next</code> when it patches the scripts.</td></tr>
+  </table>
+</section>
+
+<!-- ============================ 6.4 - 6.5 ============================ -->
+<section>
+  <h2>6.4 Python packages with native code</h2>
+  <p><code>pip install numpy</code> (and scipy, pandas, matplotlib, cryptography, pillow)
+  compiles from source and usually fails on the phone. Use the Termux builds:</p>
+<pre><code>sid install python-numpy            # also: python-scipy, python-cryptography, python-pillow
+python -m venv --system-site-packages .venv
+pip install Cython setuptools wheel
+pip install --no-build-isolation pandas</code></pre>
+  <p><code>pip install --upgrade pip</code> is blocked by the Termux <code>python-pip</code>
+  package; upgrade through <code>sid</code> instead.</p>
+
+  <h2>6.5 Next.js on Android</h2>
+  <p>Gratux already adds <code>--webpack</code> to <code>next dev</code>/<code>next build</code>
+  (Turbopack has no native Android binary) and Node runs on the wasm SWC build. What is left is
+  handled by <code>gratux-doctor --fix</code>; the manual equivalents are below.</p>
+
+  <h3>1. <code>Cannot find module 'source-map-js'</code> in next/font</h3>
+  <p><code>node_modules</code> was installed in pieces, so postcss lost its dependency.</p>
+<pre><code>npm install --no-save source-map-js
+# if more modules are missing:
+rm -rf node_modules package-lock.json &amp;&amp; npm install</code></pre>
+
+  <h3>2. <code>Blocked cross-origin request to Next.js dev resource /_next/...</code></h3>
+  <p>Next 16 trusts <code>localhost</code> only. Opened through the LAN address, Next answers
+  the <code>/_next</code> chunks with 403 &mdash; no JavaScript, no CSS, so the page is blank or
+  unstyled. Add the origins and restart the server:</p>
+<pre><code>const nextConfig = {
+  allowedDevOrigins: ["localhost", "127.0.0.1", "*.local", "192.168.*.*", "10.*.*.*"],
+};</code></pre>
+  <p>The private-range wildcards survive a DHCP address change.
+  <code>http://localhost:3000</code> in the phone's own browser always works.</p>
+
+  <h3>3. The page loads but has no CSS (Tailwind CSS v4)</h3>
+  <p>Tailwind v4 compiles CSS with a Rust addon (<code>@tailwindcss/oxide</code>). npm often
+  skips its platform package (npm bug 4828), and the native Android build cannot be loaded
+  inside Termux/Gratux. Install the WebAssembly fallback:</p>
+<pre><code>npm install --no-save @tailwindcss/oxide-wasm32-wasi
+node -e "require('@tailwindcss/oxide')"    # must not throw
+# doctor uses the version that matches the installed oxide</code></pre>
+  <p>The first load prints <code>ExperimentalWarning: WASI is an experimental feature</code>;
+  that is expected.</p>
+
+  <h3>4. <code>Watchpack Error (watcher): EACCES ... watch '/data/data'</code></h3>
+  <p>webpack resolves modules by walking up to <code>/</code>, so watchpack tries to watch the
+  missing <code>node_modules</code> candidates <code>/</code>, <code>/data</code> and
+  <code>/data/data</code>, which Android does not let an app read. The doctor adds:</p>
+<pre><code>webpack: (config) =&gt; {
+  const base = (config.watchOptions &amp;&amp; config.watchOptions.ignored) || null;
+  const unreadable = new RegExp("^(?:/|/data|/data/data)$");
+  config.watchOptions = {
+    ...config.watchOptions,
+    // watchpack mishandles an array that contains RegExp objects, so merge them.
+    ignored: base instanceof RegExp
+      ? new RegExp("(?:" + base.source + ")|(?:" + unreadable.source + ")")
+      : unreadable,
+  };
+  return config;
+},</code></pre>
+  <p>Restart <code>npm run dev</code> afterwards.</p>
+
+  <h3>5. Blank or stale pages after switching to webpack</h3>
+  <p>Turbopack and webpack caches do not mix: <code>rm -rf .next</code> and start the dev
+  server again. It is only a build cache.</p>
+
+  <h3>6. <code>Skipping creating a lockfile ... because we're using WASM bindings</code></h3>
+  <p>Informational: Next 16 cannot create the dev lock file on wasm, so two dev servers on the
+  same project are not detected. Run only one <code>npm run dev</code> per project.</p>
+
+  <div class="note">
+    If a page is still broken, open it on the phone itself at <code>localhost</code> (where
+    cross-origin is never an issue) and check the browser console or
+    <code>chrome://inspect</code> for a failing <code>/_next/static/...</code> request; the
+    failing file names the cause (CSS, font or chunk) more precisely than the page.
+  </div>
+
+  <h2>6.6 Other problems</h2>
+  <table>
+    <tr><th style="width:40%">Symptom</th><th>What to do</th></tr>
+    <tr><td>The app was killed in the background anyway</td><td>Some OEM battery savers ignore foreground services. Disable battery optimisation for Gratux; the UI is restored after a restart but the shell starts fresh.</td></tr>
+    <tr><td>Two dev servers not detected</td><td>Expected on wasm (see above); run one at a time.</td></tr>
+    <tr><td>Gradle daemon <code>IOException: error=0</code></td><td>Cause unknown (seen in similar apps). Restart the daemon or the terminal tab and retry.</td></tr>
+    <tr><td>Programs with hard-coded <code>/tmp</code> or <code>/etc/resolv.conf</code></td><td>Documented but untested in Gratux: <code>proot</code>/<code>termux-chroot</code>.</td></tr>
+    <tr><td>glibc binaries (Bun, Deno)</td><td>Documented but untested: <code>glibc-repo</code> with <code>glibc-runner</code> (<code>grun</code>).</td></tr>
+  </table>
+</section>
+
+<!-- ============================ 7. LIMITS ============================ -->
+<section class="page-break">
+  <h1 class="sec" id="s7">7. Limitations and unverified areas</h1>
+
+  <h2>By design</h2>
+  <ul>
+    <li><b>No Google Play.</b> targetSdk 28 is required so the app may <code>exec()</code> files
+      in its data directory.</li>
+    <li><b>No root required, no root used.</b> The whole userland lives in app-private storage;
+      shared storage is only reachable through Android's storage permissions.</li>
+    <li><b>One process.</b> Terminals and the IDE share the app process; the foreground service
+      protects it, but a real process death still ends running programs.</li>
+    <li><b>Bootstrap packages are not tracked by sid.</b> A dependency already present in the
+      bootstrap can be downloaded again on first use (slow but safe).</li>
+    <li><b>32-bit devices</b> work but several prebuilt toolchains (modern JS bundlers, some
+      Rust addons) are arm64-only.</li>
+  </ul>
+
+  <h2>Verified status</h2>
+  <table>
+    <tr><th style="width:40%">Area</th><th>Status</th></tr>
+    <tr><td>Pinned bootstrap tag</td><td>Verified through the GitHub releases API (all four architectures present).</td></tr>
+    <tr><td>Open-file path</td><td>Verified: <code>MainScreen</code> polls the same file that <code>TermuxEnv</code> exports as <code>GRATUX_OPEN_FILE</code>.</td></tr>
+    <tr><td>Shell scripts</td><td><code>bash -n</code> for <code>sid.sh</code>, <code>dash -n</code> for <code>doctor.sh</code>/<code>gratux.sh</code>; doctor fixes tested on a PC with fake projects.</td></tr>
+    <tr><td>Tailwind wasm fallback</td><td>Tested on a PC (native package removed, WASI engine generated CSS). The Android native addon failure itself was not reproduced on a phone.</td></tr>
+    <tr><td>Toolbar / status bar layout</td><td>Compiles; visual check on a device is still recommended.</td></tr>
+    <tr><td>proot / glibc</td><td>Documented, not tested on a device.</td></tr>
+    <tr><td>Next.js / Go / Python / Ruby / Gradle fixes</td><td>Checked against fake projects on a PC, not executed on Android.</td></tr>
+  </table>
+
+  <div class="warn">
+    Anything marked "not verified" is a hint, not a guarantee. Please reproduce it on the device
+    before relying on it.
+  </div>
+</section>
+
+<!-- ============================ 8. CHANGES ============================ -->
+<section class="page-break">
+  <h1 class="sec" id="s8">8. Recent changes (1 December 2026)</h1>
+
+  <h2>Editor and keyboard</h2>
+  <ul>
+    <li><code>Ctrl+Z</code>, <code>Ctrl+Y</code> and <code>Ctrl+Shift+Z</code> work in the
+      editor and stay out of the terminal. The command is replayed through CodeMirror's own
+      history so the document cannot desync; <code>beforeinput</code>
+      <code>historyUndo</code>/<code>historyRedo</code> is redirected the same way.</li>
+    <li>The top toolbar has Undo/Redo buttons for the editor and its action icons are in a
+      horizontally scrollable row (34dp on narrow screens), so the title keeps a readable
+      width.</li>
+    <li>The command palette gained "Undo" and "Redo" for soft-keyboard users.</li>
+    <li>Compact line numbers: 10px digits, 3px padding, gutter line height synced with the
+      content.</li>
+    <li>The status bar is 16dp tall with 9sp text, and hides while the soft keyboard is open.</li>
+  </ul>
+
+  <h2>Session persistence</h2>
+  <ul>
+    <li><code>KeepAliveService</code> (foreground service) keeps terminals and dev servers
+      alive while the app is in the background; it runs only while a shell is running.</li>
+    <li>Last file, workspace root, panel visibility and terminal height are restored from the
+      <code>gratux_ui</code> preferences; unsaved edits are saved on background.</li>
+    <li><code>configChanges</code> on <code>MainActivity</code> means rotation and split screen
+      no longer recreate the IDE.</li>
+    <li>Fixed a long-standing bug: the shortcut handler was never registered, so Ctrl+S and the
+      silent autosave were no-ops.</li>
+  </ul>
+
+  <h2>Next.js and localhost</h2>
+  <ul>
+    <li><code>android:usesCleartextTraffic="true"</code> for local AI servers over plain
+      HTTP.</li>
+    <li><code>gratux-doctor --fix</code>: <code>allowedDevOrigins</code> incl. private LAN
+      ranges, <code>source-map-js</code>, Tailwind wasm engine, webpack
+      <code>watchOptions</code>, <code>.next</code> reset, and the existing
+      rollup/sharp/Next fixes.</li>
+  </ul>
+</section>
+
+<!-- ============================ APPENDIX ============================ -->
+<section class="page-break">
+  <h1 class="sec" id="sa">Appendix A. Command cheat sheet</h1>
+
+  <h2>Package manager</h2>
+<pre><code>sid update
+sid install nodejs python golang rust ruby php openjdk-21 kotlin clang make pkg-config
+sid search ripgrep
+sid show nodejs
+sid files nodejs
+sid list-installed
+sid uninstall cowsay
+sid clean</code></pre>
+
+  <h2>Environment check and repair</h2>
+<pre><code>gratux-doctor
+gratux-doctor --fix
+node -e "require('@tailwindcss/oxide')"     # Tailwind engine loads?
+npm run dev                                  # after a doctor --fix, restart this</code></pre>
+
+  <h2>Open files and folders</h2>
+<pre><code>code .                 # open the current folder as the workspace
+code app.py            # open (or create) a file in the editor
+code src/index.ts:42   # ":line" suffix is accepted
+gratux &lt;path&gt;          # same command
+open &lt;path&gt;            # same command</code></pre>
+
+  <h2>Node / Next.js</h2>
+<pre><code>node --version
+npm install
+npm run dev            # scripts are patched to "next dev --webpack"
+rm -rf .next node_modules package-lock.json &amp;&amp; npm install   # clean reinstall</code></pre>
+
+  <h2>Python packages</h2>
+<pre><code>sid install python python-numpy python-pillow
+python -m venv --system-site-packages .venv
+. .venv/bin/activate
+pip install requests</code></pre>
+</section>
+
+<section class="page-break">
+  <h1 class="sec" id="sb">Appendix B. Important paths and settings</h1>
+  <table>
+    <tr><th style="width:52%">Path</th><th>Purpose</th></tr>
+    <tr><td><code>/data/data/com.gratux/files/usr</code></td><td>Linux prefix (<code>$PREFIX</code>).</td></tr>
+    <tr><td><code>/data/data/com.gratux/files/home</code></td><td><code>$HOME</code>; default dotfiles are created once.</td></tr>
+    <tr><td><code>/data/data/com.gratux/files/tmp</code></td><td><code>$TMPDIR</code>; compiled Run output goes here.</td></tr>
+    <tr><td><code>/data/data/com.gratux/files/workspace</code></td><td>Default workspace root.</td></tr>
+    <tr><td><code>.../usr/var/lib/gratux</code></td><td><code>sid</code> state: installed/, control/, cache/, lists/, databases, <code>.binpatched</code>, <code>.termux-exec</code>.</td></tr>
+    <tr><td><code>.../usr/libexec/gratux</code></td><td><code>npm-shell</code>, <code>node-shim.js</code>.</td></tr>
+    <tr><td><code>.../files/.open_request</code></td><td>Open-file request written by <code>code</code>, polled by the IDE.</td></tr>
+    <tr><td><code>shared_prefs/gratux_ui.xml</code></td><td>Last file, workspace root, panel visibility, terminal height, shell-was-running flag.</td></tr>
+    <tr><td><code>usr/etc/apt/sources.list</code></td><td>Repositories used by <code>sid</code>.</td></tr>
+    <tr><td><code>usr/etc/profile.d/00-gratux.sh</code></td><td>Shell profile that sets <code>JAVA_HOME</code> and other defaults.</td></tr>
+  </table>
+  <p class="small muted">Application id and Kotlin namespace are <code>com.gratux</code>. The
+  10-character name is what makes byte-for-byte path patching possible &mdash; do not change it
+  without reading section 2.2.</p>
+</section>
+
+</body>
+</html>

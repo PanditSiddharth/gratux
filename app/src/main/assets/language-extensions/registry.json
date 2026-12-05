@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "extensions": [
+    {
+      "id": "gratux.language-cpp",
+      "name": "C and C++",
+      "description": "clangd language server and starter snippets for C and C++.",
+      "version": "1.0.0",
+      "publisher": "gratux",
+      "type": "declarative",
+      "sdk": "^1.0.0",
+      "categories": [
+        "Programming Languages"
+      ],
+      "permissions": [
+        "lsp.register"
+      ],
+      "verified": true,
+      "releases": [
+        {
+          "version": "1.0.0",
+          "package": "asset:language-extensions/gratux.language-cpp-1.0.0.gxpkg",
+          "hash": "sha256:bc74d14d401fe0f6b3c690331891bea74ecb391f8ada98350754cd854a0dbfa4",
+          "notes": "clangd language server and starter snippets for C and C++."
+        }
+      ]
+    },
+    {
+      "id": "gratux.language-css",
+      "name": "CSS, SCSS, and Less",
+      "description": "CSS language server for CSS, SCSS, and Less files.",
+      "version": "1.0.0",
+      "publisher": "gratux",
+      "type": "declarative",
+      "sdk": "^1.0.0",
+      "categories": [
+        "Programming Languages"
+      ],
+      "permissions": [
+        "lsp.register"
+      ],
+      "verified": true,
+      "releases": [
+        {
+          "version": "1.0.0",
+          "package": "asset:language-extensions/gratux.language-css-1.0.0.gxpkg",
+          "hash": "sha256:97d774e532f84f4bce9acb1d083d34eaf9a4191abf3121483e672f95633c3660",
+          "notes": "CSS language server for CSS, SCSS, and Less files."
+        }
+      ]
+    },
+    {
+      "id": "gratux.language-go",
+      "name": "Go",
+      "description": "gopls language server and starter snippets for Go files.",
+      "version": "1.0.0",
+      "publisher": "gratux",
+      "type": "declarative",
+      "sdk": "^1.0.0",
+      "categories": [
+        "Programming Languages"
+      ],
+      "permissions": [
+        "lsp.register"
+      ],
+      "verified": true,
+      "releases": [
+        {
+          "version": "1.0.0",
+          "package": "asset:language-extensions/gratux.language-go-1.0.0.gxpkg",
+          "hash": "sha256:602193f655d01166ae3442cccb2fe349d40f0f484b2c5736b2b5332145159ac5",
+          "notes": "gopls language server and starter snippets for Go files."
+        }
+      ]
+    },
+    {
+      "id": "gratux.language-html",
+      "name": "HTML",
+      "description": "HTML language server with tag completions and an HTML document snippet.",
+      "version": "1.0.0",
+      "publisher": "gratux",
+      "type": "declarative",
+      "sdk": "^1.0.0",
+      "categories": [
+        "Programming Languages"
+      ],
+      "permissions": [
+        "lsp.register"
+      ],
+      "verified": true,
+      "releases": [
+        {
+          "version": "1.0.0",
+          "package": "asset:language-extensions/gratux.language-html-1.0.0.gxpkg",
+          "hash": "sha256:eca1df5fba078dd61157244e14432fe9f08beb4225943396bd4ccf7d5f00e9b4",
+          "notes": "HTML language server with tag completions and an HTML document snippet."
+        }
+      ]
+    },
+    {
+      "id": "gratux.language-javascript",
+      "name": "JavaScript and TypeScript",
+      "description": "TypeScript language server, file recognition, and common JS/TS snippets.",
+      "version": "1.0.4",
+      "publisher": "gratux",
+      "type": "typescript",
+      "sdk": "^1.0.0",
+      "categories": [
+        "Programming Languages"
+      ],
+      "permissions": [
+        "lsp.register",
+        "languages.register",
+        "editor.decorations",
+        "commands.register",
+        "ui.notifications"
+      ],
+      "verified": true,
+      "releases": [
+        {
+          "version": "1.0.4",
+          "package": "asset:language-extensions/gratux.language-javascript-1.0.4.gxpkg",
+          "hash": "sha256:9de96fd7be6b7c18ec887580c8f2afcb701f64147533f30df91b99c189c14570",
+          "notes": "TypeScript language server, file recognition, and common JS/TS snippets."
+        }
+      ]
+    },
+    {
+      "id": "gratux.language-json",
+      "name": "JSON",
+      "description": "JSON language server with schema-aware completions and validation.",
+      "version": "1.0.0",
+      "publisher": "gratux",
+      "type": "declarative",
+      "sdk": "^1.0.0",
+      "categories": [
+        "Programming Languages"
+      ],
+      "permissions": [
+        "lsp.register"
+      ],
+      "verified": true,
+      "releases": [
+        {
+          "version": "1.0.0",
+          "package": "asset:language-extensions/gratux.language-json-1.0.0.gxpkg",
+          "hash": "sha256:c8a5e9c70b902546827809337547a01f15cfa15777291670f2e81125a57f3ccd",
+          "notes": "JSON language server with schema-aware completions and validation."
+        }
+      ]
+    },
+    {
+      "id": "gratux.language-lua",
+      "name": "Lua",
+      "description": "lua-language-server with a function starter snippet.",
+      "version": "1.0.0",
+      "publisher": "gratux",
+      "type": "declarative",
+      "sdk": "^1.0.0",
+      "categories": [
+        "Programming Languages"
+      ],
+      "permissions": [
+        "lsp.register"
+      ],
+      "verified": true,
+      "releases": [
+        {
+          "version": "1.0.0",
+          "package": "asset:language-extensions/gratux.language-lua-1.0.0.gxpkg",
+          "hash": "sha256:9ea719e060ad8fd6da2a5a8eadcc3dd77ad92968c5b5e926337401f5015e5215",
+          "notes": "lua-language-server with a function starter snippet."
+        }
+      ]
+    },
+    {
+      "id": "gratux.language-python",
+      "name": "Python",
+      "description": "Pyright language server, Python file recognition, and common snippets.",
+      "version": "1.0.0",
+      "publisher": "gratux",
+      "type": "declarative",
+      "sdk": "^1.0.0",
+      "categories": [
+        "Programming Languages"
+      ],
+      "permissions": [
+        "lsp.register"
+      ],
+      "verified": true,
+      "releases": [
+        {
+          "version": "1.0.0",
+          "package": "asset:language-extensions/gratux.language-python-1.0.0.gxpkg",
+          "hash": "sha256:917c6c596546740f5359a4aa0f9bac7ff27bce8884f620be1a1cfafc0de16c25",
+          "notes": "Pyright language server, Python file recognition, and common snippets."
+        }
+      ]
+    },
+    {
+      "id": "gratux.language-rust",
+      "name": "Rust",
+      "description": "rust-analyzer language server and starter snippets for Rust.",
+      "version": "1.0.0",
+      "publisher": "gratux",
+      "type": "declarative",
+      "sdk": "^1.0.0",
+      "categories": [
+        "Programming Languages"
+      ],
+      "permissions": [
+        "lsp.register"
+      ],
+      "verified": true,
+      "releases": [
+        {
+          "version": "1.0.0",
+          "package": "asset:language-extensions/gratux.language-rust-1.0.0.gxpkg",
+          "hash": "sha256:f1bc7b852a6f68ab366fb8bdbe674625027f001afc4aef247c8826c319283421",
+          "notes": "rust-analyzer language server and starter snippets for Rust."
+        }
+      ]
+    },
+    {
+      "id": "gratux.language-shell",
+      "name": "Shell Script",
+      "description": "bash-language-server with common shell function and conditional snippets.",
+      "version": "1.0.0",
+      "publisher": "gratux",
+      "type": "declarative",
+      "sdk": "^1.0.0",
+      "categories": [
+        "Programming Languages"
+      ],
+      "permissions": [
+        "lsp.register"
+      ],
+      "verified": true,
+      "releases": [
+        {
+          "version": "1.0.0",
+          "package": "asset:language-extensions/gratux.language-shell-1.0.0.gxpkg",
+          "hash": "sha256:a7774feddcb33cffad8c9e39b64efe999e92042a227acd5ac976a6d66162f9b2",
+          "notes": "bash-language-server with common shell function and conditional snippets."
+        }
+      ]
+    },
+    {
+      "id": "gratux.language-yaml",
+      "name": "YAML",
+      "description": "YAML language server with schema validation and completions.",
+      "version": "1.0.0",
+      "publisher": "gratux",
+      "type": "declarative",
+      "sdk": "^1.0.0",
+      "categories": [
+        "Programming Languages"
+      ],
+      "permissions": [
+        "lsp.register"
+      ],
+      "verified": true,
+      "releases": [
+        {
+          "version": "1.0.0",
+          "package": "asset:language-extensions/gratux.language-yaml-1.0.0.gxpkg",
+          "hash": "sha256:ea31bcb30968f30fcc8654dcd6cbee04fa8a45bd25a3fb463eb46712c93ce2b5",
+          "notes": "YAML language server with schema validation and completions."
+        }
+      ]
+    }
+  ]
+}

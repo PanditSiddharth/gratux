@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gratux Extension Host</title>
+<style>
+  html, body { margin:0; padding:0; background:#1e1e1e; color:#d4d4d4; font-family:monospace; }
+  #host-status { padding:8px; font-size:12px; }
+</style>
+</head>
+<body>
+<div id="host-status">Gratux extension host</div>
+<!--
+  The SDK runtime is generated from sdk/src by `npm run build` (see
+  sdk/scripts/build-assets.mjs) and copied here. It is loaded once; every
+  extension receives an API object built on top of it.
+-->
+<script src="extension-sdk.js"></script>
+<script src="extension-host.js"></script>
+</body>
+</html>
