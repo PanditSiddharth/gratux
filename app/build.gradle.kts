@@ -83,8 +83,8 @@ android {
         applicationId = "com.gratux"
         minSdk = 30
         targetSdk = 37
-        versionCode = 10
-        versionName = "1.0.0"
+        versionCode = 12
+        versionName = "1.0.2"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
