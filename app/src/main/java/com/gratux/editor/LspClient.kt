@@ -156,12 +156,21 @@ class LspClient(
             else -> null
         } ?: return emptyList()
 
+        // The word typed before the cursor. The server returns every member and leaves
+        // filtering to the client; filtering here, before the size cap, keeps matches
+        // such as "log" or "console" from being cut off behind hundreds of A-Z items.
+        val cursor = (lineStart(text, line) + character).coerceIn(0, text.length)
+        var wordStart = cursor
+        while (wordStart > 0 && (text[wordStart - 1].isLetterOrDigit() || text[wordStart - 1] == '_' || text[wordStart - 1] == '$')) wordStart--
+        val prefix = text.substring(wordStart, cursor).lowercase()
+
         val out = mutableListOf<LspCompletion>()
         val raw = mutableListOf<JSONObject>()
         for (i in 0 until array.length()) {
             val item = runCatching { array.getJSONObject(i) }.getOrNull() ?: continue
             val label = item.optString("label", "")
             if (label.isBlank()) continue
+            if (!matchesPrefix(prefix, label)) continue
             val textEdit = item.optJSONObject("textEdit")
             val insert = textEdit?.optString("newText", "")
                 ?: item.optString("insertText", label)
@@ -188,10 +197,23 @@ class LspClient(
                 editEnd = editEnd,
             )
             raw += item
-            if (out.size >= 80) break
+            if (out.size >= 120) break
         }
         resolveMissingDetails(out, raw)
         return out
+    }
+
+    /** True when every character of [prefix] occurs in [label], in order (case-insensitive). */
+    private fun matchesPrefix(prefix: String, label: String): Boolean {
+        if (prefix.isEmpty()) return true
+        var i = 0
+        for (c in label.lowercase()) {
+            if (c == prefix[i]) {
+                i++
+                if (i == prefix.length) return true
+            }
+        }
+        return false
     }
 
     /** Non-empty text of [key] in [obj]; JSON null and missing keys give "". */

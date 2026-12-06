@@ -45,6 +45,7 @@ fun EditorPanel(
     serversRevision: Int = 0,
     onSetupServer: (String) -> Unit = {},
     onSelectionChanged: (String) -> Unit = {},
+    onExplainDiagnostic: (String) -> Unit = {},
 ) {
     val language = languageFor(editor.file)
     // Recompute when the extension platform loads its contributions, not on every keystroke.
@@ -77,6 +78,7 @@ fun EditorPanel(
                     extensionRuntime = extensionRuntime,
                     fileUri = editor.documentUri,
                     onSelectionChanged = onSelectionChanged,
+                    onExplainDiagnostic = onExplainDiagnostic,
                     modifier = Modifier.fillMaxSize(),
                 )
                 if (editor.file == null && editor.text.isEmpty()) {

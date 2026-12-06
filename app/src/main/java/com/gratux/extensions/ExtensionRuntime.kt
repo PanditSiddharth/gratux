@@ -167,6 +167,10 @@ class ExtensionRuntime(
                     .put("message", d.optString("message"))
                     .put("severity", (lspSeverity - 1).coerceIn(0, 3))
                 d.optJSONObject("range")?.let { entry.put("range", it) }
+                if (d.has("code") && !d.isNull("code")) entry.put("code", d.get("code").toString())
+                if (d.has("source") && !d.isNull("source")) entry.put("source", d.optString("source"))
+                d.optJSONObject("codeDescription")?.optString("href", "")?.takeIf { it.isNotBlank() }
+                    ?.let { entry.put("href", it) }
                 converted.put(entry)
             }
             main.post { diagnostics.set(owner, uri, converted) }

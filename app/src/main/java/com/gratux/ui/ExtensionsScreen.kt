@@ -48,6 +48,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gratux.editor.LanguageExtensions
+import com.gratux.editor.LspManager
 import com.gratux.extensions.ExtensionInstaller
 import com.gratux.extensions.ExtensionManifest
 import com.gratux.extensions.ExtensionPaths
@@ -81,6 +83,8 @@ fun ExtensionsScreen(
     store: ExtensionStore,
     paths: ExtensionPaths,
     runtime: ExtensionRuntime,
+    languageExtensions: LanguageExtensions,
+    lsp: LspManager,
     onClose: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -100,6 +104,36 @@ fun ExtensionsScreen(
     fun refresh() {
         installed = store.all()
         runtime.ui.extensionsRevision++
+    }
+
+    // Language server state per extension id: no entry = idle, otherwise a status line shown in its row.
+    var serverMsg by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    fun setServerMsg(id: String, msg: String?) {
+        serverMsg = if (msg == null) serverMsg - id else serverMsg + (id to msg)
+    }
+
+    /** Installs the language servers an extension declares (Node.js first if needed); progress shows in its row. */
+    fun runServerSetup(extId: String, raw: org.json.JSONObject) {
+        scope.launch {
+            setServerMsg(extId, "Setting up language server…")
+            val code = withContext(Dispatchers.IO) {
+                languageExtensions.setupForExtension(extId, raw) { line ->
+                    line.trim().takeIf { it.isNotEmpty() }?.let { setServerMsg(extId, "Setting up: ${it.take(70)}") }
+                }
+            }
+            setServerMsg(extId, if (code == 0) null else "Language server setup failed (exit $code)")
+            refresh()
+        }
+    }
+
+    /** After an install: reload once, then install the language servers the package declares. */
+    fun afterInstall(name: String, res: ExtensionInstaller.Result) {
+        notice = "$name ${res.installed.version} installed"
+        runtime.reload()
+        if (res.manifest.raw.optJSONObject("contributes")?.optJSONArray("languageServers") != null) {
+            tab = 1
+            runServerSetup(res.manifest.id, res.manifest.raw)
+        }
     }
 
     fun refreshCatalogue() {
@@ -245,7 +279,7 @@ fun ExtensionsScreen(
                                     progress = 1f
                                     busy = null
                                     result.fold(
-                                        onSuccess = { notice = "${entry.name} ${it.installed.version} installed"; runtime.reload() },
+                                        onSuccess = { afterInstall(entry.name, it) },
                                         onFailure = { notice = "Install failed: ${it.message}" },
                                     )
                                     refresh()
@@ -269,9 +303,15 @@ fun ExtensionsScreen(
                 }
                 items(installed, key = { it.id }) { record ->
                     val suppressNotif = remember { mutableStateOf(false) }
+                    val mf = runCatching { ManifestParser.parse(paths.packageDir(record.id)) }.getOrNull()
+                    val ids = mf?.let { serverIdsOf(it.raw) }.orEmpty()
                     InstalledRow(
                         record = record,
-                        manifest = runCatching { ManifestParser.parse(paths.packageDir(record.id)) }.getOrNull(),
+                        manifest = mf,
+                        serverIds = ids,
+                        serverReady = ids.isNotEmpty() && ids.all { id -> lsp.spec(id)?.let { lsp.isInstalled(it) } == true },
+                        serverMessage = serverMsg[record.id],
+                        onSetupServer = { mf?.let { runServerSetup(record.id, it.raw) } },
                         onToggle = { enabled ->
                             installer.setEnabled(record.id, enabled)
                             runtime.reload()
@@ -344,7 +384,7 @@ fun ExtensionsScreen(
                             progress = 1f
                             busy = null
                             result.fold(
-                                onSuccess = { notice = "${target.name} ${it.installed.version} installed"; runtime.reload() },
+                                onSuccess = { afterInstall(target.name, it) },
                                 onFailure = { notice = "Install failed: ${it.message}" },
                             )
                             refresh()
@@ -475,6 +515,10 @@ private fun InstalledRow(
     onUninstall: () -> Unit,
     suppressNotifications: Boolean = false,
     onSuppressNotifyChanged: (Boolean) -> Unit = {},
+    serverIds: List<String> = emptyList(),
+    serverReady: Boolean = false,
+    serverMessage: String? = null,
+    onSetupServer: () -> Unit = {},
 ) {
     var expanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -493,6 +537,30 @@ private fun InstalledRow(
             Switch(checked = record.enabled, onCheckedChange = onToggle)
             IconButton(onClick = onUninstall) {
                 Icon(Icons.Filled.Delete, contentDescription = "Uninstall", tint = Color(0xFFF48771))
+            }
+        }
+        if (serverIds.isNotEmpty()) {
+            val working = serverMessage != null && serverMessage.startsWith("Setting up")
+            val label = when {
+                serverMessage != null -> serverMessage
+                serverReady -> "Language server ready"
+                else -> "Language server not installed"
+            }
+            val color = when {
+                working -> Color(0xFF9CDCFE)
+                serverMessage != null -> Color(0xFFF48771)
+                serverReady -> Color(0xFF4EC9B0)
+                else -> Color(0xFFDCDCAA)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                Text(label, color = color, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                if (working) {
+                    CircularProgressIndicator(modifier = Modifier.width(14.dp).height(14.dp), strokeWidth = 2.dp)
+                } else if (!serverReady) {
+                    TextButton(onClick = onSetupServer) {
+                        Text(if (serverMessage != null) "Retry" else "Install server", fontSize = 10.sp)
+                    }
+                }
             }
         }
         if (expanded) {
@@ -548,4 +616,10 @@ private fun InstalledRow(
         }
         }
     }
+}
+
+/** Ids of the language servers an extension manifest declares (contributes.languageServers). */
+private fun serverIdsOf(raw: org.json.JSONObject): List<String> {
+    val arr = raw.optJSONObject("contributes")?.optJSONArray("languageServers") ?: return emptyList()
+    return (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optString("id")?.takeIf { id -> id.isNotBlank() } }
 }

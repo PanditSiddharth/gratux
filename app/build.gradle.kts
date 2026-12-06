@@ -126,6 +126,7 @@ android {
         // Termux libs include native JNI (libtermux.so) for PTY creation.
         // Keep it — TerminalSession needs it to allocate a real PTY.
         jniLibs {
+            useLegacyPackaging = true
             // src/main/jniLibs/<abi>/libtermux.so is a 16 KB-aligned copy that intentionally
             // shadows the one inside the terminal-emulator AAR (see jniLibs/README.md).
             // The app module's copy is the one packaged; this just silences AGP's

@@ -892,9 +892,9 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                 val legacyEnabled = if (initialInstall) languageExtensions.legacyEnabledStates() else emptyMap()
                 for (entry in languageRegistry.list()) {
                     val previous = extensionStore.get(entry.id)
-                    if (previous == null && initialInstall ||
-                        previous != null && Versions.compare(entry.version, previous.version) > 0
-                    ) {
+                    // Bundled language extensions are no longer pre-installed: the user installs them
+                    // from Extensions and the language server is set up in the same step.
+                    if (previous != null && Versions.compare(entry.version, previous.version) > 0) {
                         extensionInstaller.installFromRegistry(languageRegistry, entry)
                     }
                     val installedExtension = extensionStore.get(entry.id) ?: continue
@@ -1077,7 +1077,7 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
             "packages" -> showPackages = true
             "git" -> showGit = true
             "palette" -> showCommandPalette = true
-            "lsp" -> showLanguageServers = true
+            "lsp" -> showExtensions = true
             "header" -> setHeaderVisible(wanted(showHeader))
             "save" -> saveFile()
             "run" -> runCurrent()
@@ -1306,6 +1306,7 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                         serversRevision = extensionUi.extensionsRevision + lspRevision,
                         onSetupServer = { serverId -> setupLanguageServer(serverId) },
                         onSelectionChanged = { json -> extensionRuntime.onSelectionChanged(json) },
+                        onExplainDiagnostic = { prompt -> aiQuick(prompt, agent = false) },
                     )
                     if (showTerminal) {
                         // The panel's own thin header row is the drag handle, tab bar and
@@ -1436,6 +1437,8 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                 store = extensionStore,
                 paths = extensionPaths,
                 runtime = extensionRuntime,
+                languageExtensions = languageExtensions,
+                lsp = lsp,
                 onClose = { showExtensions = false },
             )
         }
@@ -1498,7 +1501,6 @@ private fun IdeScreen(env: TermuxEnv, initialUri: Uri?) {
                     "Open package manager" to { showPackages = true },
                     "Open source control" to { showGit = true },
                     "Open extensions" to { showExtensions = true },
-                    "Language servers (LSP)" to { showLanguageServers = true },
                     "Editor: Show hover" to { showHover() },
                     "Editor: Go to definition" to { goToDefinition() },
                 ),

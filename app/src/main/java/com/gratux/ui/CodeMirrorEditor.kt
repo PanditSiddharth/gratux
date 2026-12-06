@@ -41,6 +41,7 @@ fun CodeMirrorEditor(
     extensionRuntime: com.gratux.extensions.ExtensionRuntime? = null,
     fileUri: String = "",
     onSelectionChanged: (String) -> Unit = {},
+    onExplainDiagnostic: (String) -> Unit = {},
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var ready by remember { mutableStateOf(false) }
@@ -55,6 +56,7 @@ fun CodeMirrorEditor(
     val aiRef = rememberUpdatedState(ai)
     val extensionRuntimeRef = rememberUpdatedState(extensionRuntime)
     val selectionRef = rememberUpdatedState(onSelectionChanged)
+    val explainRef = rememberUpdatedState(onExplainDiagnostic)
     val scope = rememberCoroutineScope()
 
     DisposableEffect(Unit) {
@@ -105,6 +107,39 @@ fun CodeMirrorEditor(
                         fun onSelectionChanged(json: String) {
                             android.os.Handler(android.os.Looper.getMainLooper()).post {
                                 selectionRef.value(json)
+                            }
+                        }
+
+                        /** "Explain with AI" on the error sheet: the editor sends a ready-made prompt. */
+                        @JavascriptInterface
+                        fun explainDiagnostic(prompt: String) {
+                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                explainRef.value(prompt)
+                            }
+                        }
+
+                        /** Opens a documentation link in the browser (http/https only). */
+                        @JavascriptInterface
+                        fun openUrl(url: String) {
+                            if (!url.startsWith("https://") && !url.startsWith("http://")) return
+                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                runCatching {
+                                    ctx.startActivity(
+                                        android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            android.net.Uri.parse(url),
+                                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
+                            }
+                        }
+
+                        @JavascriptInterface
+                        fun copyText(text: String) {
+                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                val manager = ctx.getSystemService(Context.CLIPBOARD_SERVICE)
+                                    as? android.content.ClipboardManager
+                                manager?.setPrimaryClip(android.content.ClipData.newPlainText("diagnostic", text))
                             }
                         }
 

@@ -127,7 +127,10 @@
       ".cm-line.gx-line-error[data-gx-msg]::after{color:#f48771;}",
       ".cm-line.gx-line-warning[data-gx-msg]::after{color:#dcdcaa;}",
       ".cm-line.gx-line-info[data-gx-msg]::after{color:#9cdcfe;}",
-      ".cm-line.gx-line-highlight[data-gx-msg]::after{color:#4ec9b0;}"
+      ".cm-line.gx-line-highlight[data-gx-msg]::after{color:#4ec9b0;}",
+      "::highlight(gx-error){text-decoration:underline wavy #f48771;text-decoration-thickness:1.5px;}",
+      "::highlight(gx-warning){text-decoration:underline wavy #dcdcaa;text-decoration-thickness:1.5px;}",
+      "::highlight(gx-info){text-decoration:underline wavy #9cdcfe;text-decoration-thickness:1.5px;}"
     ].join("\n");
     document.head.appendChild(style);
   }
@@ -139,6 +142,60 @@
       el.classList.remove("gx-line-error", "gx-line-warning", "gx-line-info", "gx-line-highlight");
       el.removeAttribute("data-gx-msg");
     }
+    clearHighlights();
+  }
+
+  /* Wavy underlines use the CSS Custom Highlight API: Range objects painted by CSS,
+   * nothing is inserted into CodeMirror's DOM, so the old "foreign node becomes
+   * document text" problem cannot come back. */
+  function highlightsSupported() {
+    return !!(window.Range && window.CSS && CSS.highlights && typeof Highlight !== "undefined");
+  }
+
+  function clearHighlights() {
+    if (!highlightsSupported()) return;
+    try {
+      CSS.highlights.delete("gx-error");
+      CSS.highlights.delete("gx-warning");
+      CSS.highlights.delete("gx-info");
+    } catch (e) { /* ignore */ }
+  }
+
+  function squiggleRange(v, doc, d) {
+    if (!highlightsSupported()) return null;
+    if (typeof d.column !== "number" || d.column < 1) return null;
+    try {
+      var line = doc.line(d.line);
+      var from = line.from + Math.min(d.column - 1, line.length);
+      var to = from;
+      if (typeof d.endLine === "number" && d.endLine === d.line && typeof d.endColumn === "number") {
+        to = line.from + Math.min(Math.max(d.endColumn - 1, 0), line.length);
+      }
+      if (to <= from) {
+        var rest = doc.sliceString(from, line.to);
+        var m = /^[\w$]+/.exec(rest);
+        to = from + (m ? m[0].length : Math.min(1, rest.length));
+      }
+      if (to <= from) return null;
+      var a = v.domAtPos(from);
+      var b = v.domAtPos(to);
+      if (!a || !b || !a.node || !b.node) return null;
+      var r = new Range();
+      r.setStart(a.node, a.offset);
+      r.setEnd(b.node, b.offset);
+      return r;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function applyHighlights(hl) {
+    if (!highlightsSupported()) return;
+    try {
+      ["error", "warning", "info"].forEach(function (k) {
+        if (hl[k].length) CSS.highlights.set("gx-" + k, new Highlight(...hl[k]));
+      });
+    } catch (e) { /* ignore */ }
   }
 
   function paint() {
@@ -148,6 +205,7 @@
     clearPaint();
     var doc = v.state.doc;
     var painted = 0;
+    var hl = { error: [], warning: [], info: [] };
     for (var owner in decorations) {
       if (!Object.prototype.hasOwnProperty.call(decorations, owner)) continue;
       var list = decorations[owner] || [];
@@ -177,9 +235,12 @@
           var message = String(d.message).replace(/\s+/g, " ").slice(0, 200);
           lineEl.setAttribute("data-gx-msg", message);
         }
+        var rng = squiggleRange(v, doc, d);
+        if (rng && hl[style]) hl[style].push(rng);
         painted++;
       }
     }
+    applyHighlights(hl);
     return painted;
   }
 
@@ -226,6 +287,238 @@
   }, 400);
 
   // -------------------------------------------------------------- public API
+
+  // ------------------------------------------------ diagnostic details (tap an error)
+  // Tapping an underlined word, or the message printed under a line, opens a sheet with the
+  // full message, the source/code and docs / AI / copy actions. The sheet lives in
+  // document.body, outside CodeMirror's DOM.
+  var DIAG_COLORS = { error: "#f48771", warning: "#dcdcaa", info: "#9cdcfe" };
+  var DIAG_LABELS = { error: "Error", warning: "Warning", info: "Info" };
+
+  function tsDocs(c) {
+    if (!c) return null;
+    var n = String(c).replace(/^TS/i, "");
+    return /^\d+$/.test(n) ? "https://typescript.tv/errors/#TS" + n : null;
+  }
+  function rustDocs(c) {
+    return /^E\d{4}$/.test(String(c || "")) ? "https://doc.rust-lang.org/error_codes/" + c + ".html" : null;
+  }
+  // Add a language here: diagnostic "source" (lower case) -> function(code) returning a docs URL.
+  var DIAG_DOCS = {
+    ts: tsDocs,
+    typescript: tsDocs,
+    eslint: function (c) { return c ? "https://eslint.org/docs/latest/rules/" + encodeURIComponent(c) : null; },
+    rustc: rustDocs,
+    "rust-analyzer": rustDocs,
+    pyright: function (c) { return c ? "https://microsoft.github.io/pyright/#/configuration?id=" + encodeURIComponent(c) : null; },
+    pylance: function (c) { return c ? "https://microsoft.github.io/pyright/#/configuration?id=" + encodeURIComponent(c) : null; }
+  };
+
+  function docsFor(d) {
+    if (d.href) return { url: d.href, label: "Docs" };
+    var fn = DIAG_DOCS[String(d.source || "").toLowerCase()];
+    var url = fn ? fn(d.code) : null;
+    if (url) return { url: url, label: "Docs" };
+    var q = [d.source, d.code, d.message].filter(Boolean).join(" ");
+    return { url: "https://duckduckgo.com/?q=" + encodeURIComponent(q), label: "Search" };
+  }
+
+  function hasBridge(name) {
+    return !!(window.Android && typeof window.Android[name] === "function");
+  }
+  function mk(tag, cls) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    return e;
+  }
+  function diagButton(label, onClick, primary) {
+    var b = mk("button", primary ? "gx-pri" : "");
+    b.type = "button";
+    b.textContent = label;
+    b.addEventListener("click", function (ev) { ev.stopPropagation(); onClick(); });
+    return b;
+  }
+
+  function ensureDiagStyles() {
+    if (document.getElementById("gx-diag-style")) return;
+    var st = document.createElement("style");
+    st.id = "gx-diag-style";
+    st.textContent = [
+      "#gx-diag-panel{position:fixed;left:0;right:0;bottom:0;max-height:48%;overflow:auto;z-index:2147483000;",
+      "background:#252526;color:#d4d4d4;border-top:2px solid #f48771;box-shadow:0 -4px 16px rgba(0,0,0,.5);",
+      "font-family:sans-serif;-webkit-user-select:text;user-select:text;padding:10px 12px 12px;box-sizing:border-box;}",
+      "#gx-diag-panel .gx-d{padding:6px 0 10px;border-bottom:1px solid #3c3c3c;}",
+      "#gx-diag-panel .gx-d:last-child{border-bottom:0;}",
+      "#gx-diag-panel .gx-dh{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;margin-bottom:4px;padding-right:34px;}",
+      "#gx-diag-panel .gx-dot{width:9px;height:9px;border-radius:50%;flex:none;}",
+      "#gx-diag-panel .gx-dsrc{margin-left:auto;font-weight:400;color:#9a9a9a;font-size:11px;}",
+      "#gx-diag-panel .gx-dm{font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word;}",
+      "#gx-diag-panel .gx-dl{font-size:11px;color:#9a9a9a;margin-top:2px;}",
+      "#gx-diag-panel .gx-db{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;}",
+      "#gx-diag-panel .gx-db button{background:#37373d;color:#d4d4d4;border:1px solid #4a4a4f;border-radius:6px;padding:8px 12px;font-size:13px;}",
+      "#gx-diag-panel .gx-db button.gx-pri{background:#0e639c;border-color:#0e639c;color:#fff;}",
+      "#gx-diag-close{position:absolute;top:4px;right:6px;background:transparent;border:0;color:#bbb;font-size:22px;padding:4px 10px;}"
+    ].join("\n");
+    document.head.appendChild(st);
+  }
+
+  function hideDiagPanel() {
+    var p = document.getElementById("gx-diag-panel");
+    if (p && p.parentNode) p.parentNode.removeChild(p);
+  }
+
+  function plainDiag(d) {
+    var tag = [d.source, d.code].filter(Boolean).join(" ");
+    return (tag ? "[" + tag + "] " : "") + (d.message || "") + " (line " + d.line + (d.column ? ":" + d.column : "") + ")";
+  }
+
+  function explainPrompt(v, d) {
+    var doc = v.state.doc;
+    var n = Math.min(Math.max(d.line, 1), doc.lines);
+    var from = Math.max(1, n - 3);
+    var to = Math.min(doc.lines, n + 3);
+    var ctx = [];
+    for (var i = from; i <= to; i++) ctx.push((i === n ? "> " : "  ") + i + ": " + doc.line(i).text);
+    var path = String(window.__gxPath || "").replace(/^file:\/\//, "");
+    var ext = (path.split(".").pop() || "").toLowerCase();
+    var tag = [d.source, d.code].filter(Boolean).join(" ");
+    return "Explain this " + (ext ? ext + " " : "") + "error in simple words and show how to fix it.\n\n" +
+      "File: " + path + "\nLine " + d.line + (d.column ? ", column " + d.column : "") + "\n" +
+      "Error" + (tag ? " (" + tag + ")" : "") + ": " + (d.message || "") +
+      "\n\nCode (the line with the error is marked with >):\n```\n" + ctx.join("\n") + "\n```";
+  }
+
+  function buildDiag(v, d) {
+    var box = mk("div", "gx-d");
+    var head = mk("div", "gx-dh");
+    var dot = mk("span", "gx-dot");
+    dot.style.background = DIAG_COLORS[d.style] || DIAG_COLORS.error;
+    head.appendChild(dot);
+    head.appendChild(document.createTextNode(DIAG_LABELS[d.style] || "Error"));
+    var meta = [d.source, d.code].filter(Boolean).join(" \u00b7 ");
+    if (meta) {
+      var s = mk("span", "gx-dsrc");
+      s.textContent = meta;
+      head.appendChild(s);
+    }
+    box.appendChild(head);
+    var msg = mk("div", "gx-dm");
+    msg.textContent = d.message || "";
+    box.appendChild(msg);
+    var loc = mk("div", "gx-dl");
+    loc.textContent = "Line " + d.line + (d.column ? ", column " + d.column : "");
+    box.appendChild(loc);
+
+    var row = mk("div", "gx-db");
+    var docs = docsFor(d);
+    row.appendChild(diagButton(docs.label, function () {
+      if (hasBridge("openUrl")) window.Android.openUrl(docs.url);
+      else window.open(docs.url, "_blank");
+    }));
+    if (hasBridge("explainDiagnostic")) {
+      row.appendChild(diagButton("Explain with AI", function () {
+        hideDiagPanel();
+        window.Android.explainDiagnostic(explainPrompt(v, d));
+      }, true));
+    }
+    row.appendChild(diagButton("Copy", function () {
+      var text = plainDiag(d);
+      if (hasBridge("copyText")) window.Android.copyText(text);
+      else if (navigator.clipboard) navigator.clipboard.writeText(text);
+    }));
+    box.appendChild(row);
+    return box;
+  }
+
+  function showDiagPanel(v, list) {
+    ensureDiagStyles();
+    hideDiagPanel();
+    var panel = mk("div");
+    panel.id = "gx-diag-panel";
+    panel.style.borderTopColor = DIAG_COLORS[list[0].style] || DIAG_COLORS.error;
+    var close = mk("button");
+    close.id = "gx-diag-close";
+    close.type = "button";
+    close.textContent = "\u00d7";
+    close.addEventListener("click", function (ev) { ev.stopPropagation(); hideDiagPanel(); });
+    panel.appendChild(close);
+    list.forEach(function (d) { panel.appendChild(buildDiag(v, d)); });
+    document.body.appendChild(panel);
+  }
+
+  function allDiagnostics() {
+    var out = [];
+    for (var owner in decorations) {
+      if (!Object.prototype.hasOwnProperty.call(decorations, owner)) continue;
+      if (owner.indexOf("diagnostics-") !== 0) continue;
+      var list = decorations[owner] || [];
+      for (var i = 0; i < list.length; i++) {
+        var d = list[i];
+        if (!d || typeof d.line !== "number") continue;
+        out.push({
+          line: d.line, column: d.column, endLine: d.endLine, endColumn: d.endColumn,
+          style: d.style === "warning" || d.style === "info" ? d.style : "error",
+          message: d.message, code: d.code, source: d.source, href: d.href
+        });
+      }
+    }
+    var rank = { error: 0, warning: 1, info: 2 };
+    out.sort(function (a, b) { return rank[a.style] - rank[b.style] || a.line - b.line; });
+    return out;
+  }
+
+  function diagOffsets(doc, d) {
+    if (d.line < 1 || d.line > doc.lines) return null;
+    var line = doc.line(d.line);
+    if (typeof d.column !== "number" || d.column < 1) return { from: line.from, to: line.to, wholeLine: true };
+    var from = line.from + Math.min(d.column - 1, line.length);
+    var to = from;
+    if (typeof d.endLine === "number" && d.endLine === d.line && typeof d.endColumn === "number") {
+      to = line.from + Math.min(Math.max(d.endColumn - 1, 0), line.length);
+    }
+    if (to <= from) {
+      var m = /^[\w$]+/.exec(doc.sliceString(from, line.to));
+      to = from + (m ? m[0].length : 1);
+    }
+    return { from: from, to: to, wholeLine: false };
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest("#gx-diag-panel")) return;
+    var v = view();
+    if (!v || !t.closest("#editor")) return;
+    var all = allDiagnostics();
+    if (!all.length) { hideDiagPanel(); return; }
+    var doc = v.state.doc;
+    var pos = null;
+    try { pos = v.posAtCoords({ x: e.clientX, y: e.clientY }); } catch (err) { pos = null; }
+    if (pos == null) { hideDiagPanel(); return; }
+    var lineNo = doc.lineAt(pos).number;
+
+    // The message printed below a line is a ::after block of the line element.
+    var messageTap = false;
+    var lineEl = t.closest(".cm-line");
+    if (lineEl && lineEl.hasAttribute("data-gx-msg")) {
+      try {
+        var r = lineEl.getBoundingClientRect();
+        var afterH = parseFloat(getComputedStyle(lineEl, "::after").height) || 14;
+        messageTap = e.clientY > r.bottom - afterH - 1;
+        if (messageTap) lineNo = doc.lineAt(v.posAtDOM(lineEl)).number;
+      } catch (err) { /* keep the position based result */ }
+    }
+
+    var hits = all.filter(function (d) {
+      if (messageTap) return d.line === lineNo;
+      var o = diagOffsets(doc, d);
+      if (!o) return false;
+      if (o.wholeLine) return d.line === lineNo;
+      return pos >= o.from - 1 && pos <= o.to + 1;
+    });
+    if (!hits.length) { hideDiagPanel(); return; }
+    showDiagPanel(v, hits);
+  }, true);
 
   window.GxEditor = {
     isReady: function () {

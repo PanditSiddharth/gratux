@@ -507,6 +507,11 @@
   globalThis.addEventListener("unhandledrejection", function (event) {
     try {
       var reason = event.reason;
+      // A call made with the token of a module that was just reloaded: harmless, the new module has a new token.
+      if (reason && /Unknown extension token/.test(String(reason.message || reason))) {
+        if (event.preventDefault) event.preventDefault();
+        return;
+      }
       NATIVE.crash(
         "Unhandled promise rejection: " + (reason && reason.message ? reason.message : String(reason)),
         reason && reason.stack ? String(reason.stack) : null
